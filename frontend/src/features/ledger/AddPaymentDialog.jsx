@@ -4,6 +4,7 @@ import { money, today } from '../../shared/format.js';
 import { methodLabels } from '../../shared/labels.js';
 import { suggestedAllocation, validAllocation } from './allocation.js';
 import { chargeTitle } from './chargeTitle.js';
+import MoneyInput from '../../components/MoneyInput.jsx';
 
 export default function AddPaymentDialog({ open, outstanding, subscriptions, personId, addPayment, submitting, onClose }) {
     const [allocationError, setAllocationError] = useState('');
@@ -45,9 +46,8 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
                 <p className="muted">Оплата и распределение сохраняются одной операцией.</p>
                 <label>
                     Сумма, ₸ <span className="required">*</span>
-                    <input
+                    <MoneyInput
                         name="amount"
-                        type="number"
                         min="1"
                         value={newPaymentAmount}
                         onChange={(event) => {
@@ -99,9 +99,8 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
                 </label>
                 <label>
                     Сумма распределения, ₸
-                    <input
+                    <MoneyInput
                         name="allocationAmount"
-                        type="number"
                         min="1"
                         value={newPaymentAllocationAmount}
                         aria-invalid={Boolean(allocationError)}

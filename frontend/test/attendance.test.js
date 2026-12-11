@@ -1,4 +1,5 @@
 import test from 'node:test';
+import MoneyInput from '../src/components/MoneyInput.jsx';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { act, create } from 'react-test-renderer';
@@ -13,7 +14,7 @@ const roster = { sessionId: 10, revision: 0, available: true, rateDate: '2026-11
 const people = [{ id: 1, fullName: 'Участник', active: true }, { id: 2, fullName: 'Гость', active: true }, { id: 3, fullName: 'Ещё гость', active: true }];
 const text = (node) => typeof node === 'string' ? node : (node?.children || []).map(text).join('');
 const button = (renderer, label) => renderer.root.findAllByType('button').find((item) => text(item) === label);
-const inputFor = (renderer, label) => renderer.root.findAllByType('label').find((item) => text(item).startsWith(label)).findByType('input');
+const inputFor = (renderer, label) => renderer.root.findAllByType('label').find((item) => text(item).startsWith(label)).find((node) => node.type === 'input' && node.props.type !== 'hidden');
 async function render(options = {}) {
     const calls = [];
     const api = options.api || (async (path, request) => { calls.push([path, request]); return roster; });
@@ -74,8 +75,9 @@ test('missing tariff requires an explicit guest amount and failed save retains t
 test('saved guest keeps its price when tariff changes and allocated guests cannot be removed', async () => {
     const { renderer } = await render({ api: async () => ({ ...roster, revision: 1, dropInAmount: 500,
         people: [member, { personId: 2, personName: 'Гость', guest: true, present: true, amount: 175, allocated: 100 }] }) });
-    assert.equal(inputFor(renderer, 'Начисление, ₸ · Гость').props.value, '175');
-    assert.equal(inputFor(renderer, 'Начисление, ₸ · Гость').props.min, 100);
+    const guestAmount = renderer.root.findAllByType('label').find((item) => text(item).startsWith('Начисление, ₸ · Гость')).findByType(MoneyInput);
+    assert.equal(guestAmount.props.value, '175');
+    assert.equal(guestAmount.props.min, 100);
     assert.equal(renderer.root.findByProps({ 'aria-label': 'Убрать гостя Гость' }).props.disabled, true);
     assert.deepEqual(renderer.root.findAllByType('option').map((item) => item.props.value), ['', 3]);
 });

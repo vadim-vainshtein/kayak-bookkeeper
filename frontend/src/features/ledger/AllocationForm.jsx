@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { money } from '../../shared/format.js';
 import { chargeTitle } from './chargeTitle.js';
+import MoneyInput from '../../components/MoneyInput.jsx';
 
 export default function AllocationForm({
     payment,
@@ -59,9 +60,8 @@ export default function AllocationForm({
             </label>
             <label>
                 Сумма распределения, ₸ <span className="required">*</span>
-                <input
+                <MoneyInput
                     name="amount"
-                    type="number"
                     min="1"
                     value={amount}
                     onChange={(event) => {
