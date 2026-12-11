@@ -14,7 +14,7 @@ export function createAccountActions({ api, submit, user, setAuthorization }) {
                 });
                 setAuthorization(basicAuth(user, newPassword));
             },
-            'Пароль обновлён. Он не сохраняется в браузере.',
+            'Пароль обновлён.',
         );
     };
     return { changePassword };

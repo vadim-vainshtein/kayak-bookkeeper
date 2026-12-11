@@ -30,16 +30,16 @@ const entry = {
 
 test('mobile navigation exposes four destinations and More preserves secondary sections and role restrictions', async () => {
     const selected = [];
-    const renderer = await render(h(Navigation, { tab: 'reports', go: (id) => selected.push(id), user: 'admin', logout() {} }));
+    const renderer = await render(h(Navigation, { tab: 'rates', go: (id) => selected.push(id), user: 'admin', logout() {} }));
     const bottom = renderer.root.findByProps({ className: 'bottom-navigation' });
-    assert.deepEqual(bottom.findAllByType('button').map(text), ['Абонементы', 'Каякеры', 'Финансы', 'Ещё']);
+    assert.deepEqual(bottom.findAllByType('button').map(text), ['Абонементы', 'Финансы', 'Отчёты', 'Ещё']);
     assert.equal(button(bottom, 'Ещё').props['aria-current'], 'page');
     await act(async () => button(bottom, 'Финансы').props.onClick());
     assert.deepEqual(selected, ['ledger']);
     const more = await render(h(MoreMenu, { go: (id) => selected.push(id), readOnly: true, logout() {} }));
-    assert.deepEqual(more.root.findAllByType('button').map(text), ['Обзор', 'Отчёты', 'Тарифы', 'Выйти']);
-    await act(async () => button(more.root, 'Отчёты').props.onClick());
-    assert.equal(selected.at(-1), 'reports');
+    assert.deepEqual(more.root.findAllByType('button').map(text), ['Обзор', 'Каякеры', 'Тарифы', 'Выйти']);
+    await act(async () => button(more.root, 'Каякеры').props.onClick());
+    assert.equal(selected.at(-1), 'people');
 });
 
 test('subscription detail tabs reset for another subscription and mobile Back returns to the existing list', async () => {

@@ -5,6 +5,7 @@ export default function Login({ onLogin }) {
     const [login, setLogin] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [remember, setRemember] = useState(false);
 
     async function submit(event) {
         event.preventDefault();
@@ -14,7 +15,7 @@ export default function Login({ onLogin }) {
             setError('Неверный логин или пароль.');
             return;
         }
-        onLogin(authorization, await response.json());
+        onLogin(authorization, await response.json(), remember);
     }
 
     return (
@@ -42,6 +43,10 @@ export default function Login({ onLogin }) {
                             autoComplete="current-password"
                             required
                         />
+                    </label>
+                    <label className="checkbox">
+                        <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+                        Запомнить на этом устройстве
                     </label>
                     <button className="primary" type="submit">
                         Войти

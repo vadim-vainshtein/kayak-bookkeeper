@@ -13,9 +13,15 @@ import PersonStatement from './PersonStatement.jsx';
 import PersonPicker from './PersonPicker.jsx';
 
 export default function Ledger(props) {
-    const { personId, personBalances, subscriptions, selectPerson, readOnly = false } = props;
+    const { personId, personBalances, subscriptions, selectPerson, readOnly = false, startPayment = false, onPaymentStarted } = props;
     const [payIntent, setPayIntent] = useState(null);
     const [pickerOpen, setPickerOpen] = useState(false);
+    useLayoutEffect(() => {
+        if (startPayment && !readOnly) {
+            setPickerOpen(true);
+            onPaymentStarted?.();
+        }
+    }, [startPayment, readOnly]);
     const pay = (id) => { setPickerOpen(false); setPayIntent(id); selectPerson(id); };
     const tablePanel = useRef(null);
     const previousPerson = useRef(null);
