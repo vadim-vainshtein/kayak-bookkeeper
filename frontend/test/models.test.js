@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
     createEditDraft,
     memberRequests,
+    newDraftSession,
     prepareSubscriptionEdit,
+    sessionMoved,
 } from '../src/features/subscriptions/subscriptionDraft.js';
 import {
     allocationLimit,
@@ -18,19 +20,23 @@ const subscription = {
     title: null,
     description: null,
     capacity: 2,
-    sessions: [{ startsAt: '2026-11-10T19:00:00' }],
+    sessions: [{ id: 10, startsAt: '2026-11-10T19:00:00', attendanceRecorded: false }],
     members: [{ personId: 7, usesSkirt: false, usesPaddle: true, usesKayak: false }],
 };
 
 test('subscription drafts preserve equipment and produce exact numeric request fields', () => {
     const draft = createEditDraft(subscription);
-    assert.deepEqual(draft.sessions, [{ date: '2026-11-10', time: '19:00' }]);
+    assert.deepEqual(
+        draft.sessions.map(({ id, date, time }) => ({ id, date, time })),
+        [{ id: 10, date: '2026-11-10', time: '19:00' }],
+    );
     assert.deepEqual(prepareSubscriptionEdit(subscription, draft).values, {
         title: null,
         description: null,
         capacity: 2,
         startsAt: ['2026-11-10T19:00'],
         members: subscription.members,
+        sessionIds: [10],
     });
     assert.deepEqual(
         memberRequests({ 7: { skirt: false, paddle: true, kayak: false } }),
@@ -52,6 +58,33 @@ test('subscription validation rejects incomplete, duplicate and over-capacity dr
     );
     assert.match(prepareSubscriptionEdit(subscription, { ...draft, capacity: 0 }).error, /вместимость/);
     assert.match(prepareSubscriptionEdit(subscription, { ...draft, members: {} }).error, /участников/);
+});
+
+test('moved and added trainings keep their session ids aligned with the new dates', () => {
+    const draft = createEditDraft(subscription);
+    const moved = { ...draft.sessions[0], date: '2026-11-12', time: '20:30' };
+    const added = newDraftSession('2026-11-17');
+    assert.equal(sessionMoved(moved), true);
+    assert.equal(sessionMoved(draft.sessions[0]), false);
+    assert.notEqual(added.key, moved.key);
+    const { values } = prepareSubscriptionEdit(subscription, { ...draft, sessions: [moved, added] });
+    assert.deepEqual(values.startsAt, ['2026-11-12T20:30', '2026-11-17T19:00']);
+    assert.deepEqual(values.sessionIds, [10, null]);
+    const draftSubscription = { ...subscription, status: 'DRAFT' };
+    assert.equal(prepareSubscriptionEdit(draftSubscription, createEditDraft(draftSubscription)).values.sessionIds, undefined);
+});
+
+test('recorded trainings may move only to a moment that has already started', () => {
+    const recorded = {
+        ...subscription,
+        sessions: [{ id: 10, startsAt: '2026-11-10T19:00:00', attendanceRecorded: true }],
+    };
+    const draft = createEditDraft(recorded);
+    const now = '2026-11-11T12:00';
+    const withDate = (date) => ({ ...draft, sessions: [{ ...draft.sessions[0], date }] });
+    assert.deepEqual(prepareSubscriptionEdit(recorded, withDate('2026-11-09'), now).values.sessionIds, [10]);
+    assert.match(prepareSubscriptionEdit(recorded, withDate('2026-11-12'), now).error, /ещё не наступило/);
+    assert.equal(prepareSubscriptionEdit(recorded, draft, now).error, undefined);
 });
 
 test('completed subscription edits contain only metadata regardless of schedule and members', () => {

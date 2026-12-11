@@ -16,6 +16,7 @@ import kz.kayak.bookkeeper.api.dto.SubscriptionView;
 import kz.kayak.bookkeeper.domain.Subscription;
 import kz.kayak.bookkeeper.domain.TrainingSession;
 import kz.kayak.bookkeeper.repository.SubscriptionMemberRepository;
+import kz.kayak.bookkeeper.repository.TrainingSessionRepository;
 import org.springframework.stereotype.Service;
 
 /** Previews and applies finalized subscription edits in a single locked transaction. */
@@ -26,14 +27,17 @@ public class FinalizedSubscriptionEditService {
     private final SubscriptionQueryService views;
     private final SubscriptionFeePlanner planner;
     private final SubscriptionChargeReconciler reconciler;
+    private final TrainingSessionRepository sessions;
 
     public FinalizedSubscriptionEditService(
             SubscriptionMemberRepository members,
+            TrainingSessionRepository sessions,
             SubscriptionAccess access,
             SubscriptionQueryService views,
             SubscriptionFeePlanner planner,
             SubscriptionChargeReconciler reconciler) {
         this.members = members;
+        this.sessions = sessions;
         this.access = access;
         this.views = views;
         this.planner = planner;
@@ -44,7 +48,9 @@ public class FinalizedSubscriptionEditService {
     public FinalizedSubscriptionEditPreviewView previewFinalizedSubscriptionEdit(long id, FinalizedSubscriptionUpdateRequest r) {
         Subscription subscription = access.lockedSubscription(id);
         access.ensureFinalized(subscription);
-        if (!finalizedStructureChanged(subscription, r))
+        List<TrainingSession> previousSessions = sessions.findBySubscriptionInWithSubscription(List.of(subscription));
+        Map<LocalDateTime, TrainingSession> retained = reconciler.retainedSessions(previousSessions, r);
+        if (!finalizedStructureChanged(subscription, r, retained))
             return new FinalizedSubscriptionEditPreviewView(false, List.of());
         SubscriptionFeePlan plan = planner.plan(r);
         List<AllocatedPaymentWarningView> warnings = reconciler.allocatedPaymentWarnings(subscription, plan);
@@ -55,7 +61,9 @@ public class FinalizedSubscriptionEditService {
     public SubscriptionView updateFinalizedSubscription(long id, FinalizedSubscriptionUpdateRequest r) {
         Subscription subscription = access.lockedSubscription(id);
         access.ensureFinalized(subscription);
-        if (!finalizedStructureChanged(subscription, r)) {
+        List<TrainingSession> previousSessions = sessions.findBySubscriptionInWithSubscription(List.of(subscription));
+        Map<LocalDateTime, TrainingSession> retained = reconciler.retainedSessions(previousSessions, r);
+        if (!finalizedStructureChanged(subscription, r, retained)) {
             if (r.members().size() > r.capacity()) throw new DomainException("Subscription capacity has been reached");
             subscription.updateMetadata(r.title(), r.description());
             subscription.updateCapacity(r.capacity());
@@ -69,9 +77,13 @@ public class FinalizedSubscriptionEditService {
         return views.subscriptionView(subscription);
     }
 
-    private boolean finalizedStructureChanged(Subscription subscription, FinalizedSubscriptionUpdateRequest request) {
+    private boolean finalizedStructureChanged(Subscription subscription, FinalizedSubscriptionUpdateRequest request, Map<LocalDateTime, TrainingSession> retained) {
         Set<LocalDateTime> currentSessions = access.sessionsFor(subscription).stream().map(TrainingSession::getStartsAt).collect(Collectors.toSet());
         if (!currentSessions.equals(new HashSet<>(request.startsAt()))) return true;
+        // Same dates, but sessions may have been reassigned (for example, two dates swapped).
+        if (retained.size() != currentSessions.size()
+                || retained.entrySet().stream().anyMatch(entry -> !entry.getKey().equals(entry.getValue().getStartsAt())))
+            return true;
         Map<Long, MemberSettings> currentMembers = members.findBySubscription(subscription).stream().collect(Collectors.toMap(member -> member.getPerson().getId(), member -> new MemberSettings(member.isUsesSkirt(), member.isUsesPaddle(), member.isUsesKayak())));
         Map<Long, MemberSettings> requestedMembers = new HashMap<>();
         for (MemberRequest member : request.members()) {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Modal from '../../components/Modal.jsx';
 import { formatDate, money, today } from '../../shared/format.js';
 import MemberPicker from './MemberPicker.jsx';
-import { createEditDraft, prepareSubscriptionEdit } from './subscriptionDraft.js';
+import { createEditDraft, newDraftSession, prepareSubscriptionEdit, sessionMoved } from './subscriptionDraft.js';
 
 export default function EditSubscriptionDialog({ selected, people, update, preview, submitting, onClose }) {
     const [editDraft, setEditDraft] = useState(() => createEditDraft(selected));
@@ -14,6 +14,10 @@ export default function EditSubscriptionDialog({ selected, people, update, previ
                 current === index ? { ...session, [field]: value } : session,
             ),
         }));
+    const changeSessionField = (index, field, value) => {
+        changeSession(index, field, value);
+        setEditError('');
+    };
     async function saveEdit(event) {
         event.preventDefault();
         const { values, error } = prepareSubscriptionEdit(selected, editDraft);
@@ -86,47 +90,63 @@ export default function EditSubscriptionDialog({ selected, people, update, previ
                         </label>
                         <fieldset className="schedule-editor">
                             <legend>Расписание</legend>
+                            <p className="schedule-hint">
+                                Чтобы перенести тренировку, измените её дату или время.
+                                {selected.status === 'FINALIZED' &&
+                                    ' Отмеченные посещения и разовые оплаты гостей переносятся вместе с ней.'}
+                            </p>
                             {editDraft.sessions.map((session, index) => (
-                                <div
-                                    className="schedule-row"
-                                    key={`${index}-${session.date}-${session.time}`}
-                                >
-                                    <label>
-                                        Дата
-                                        <input
-                                            type="date"
-                                            value={session.date}
-                                            onChange={(event) =>
-                                                changeSession(index, 'date', event.target.value)
+                                <div className="schedule-item" key={session.key}>
+                                    <div className="schedule-row">
+                                        <label>
+                                            Дата
+                                            <input
+                                                type="date"
+                                                value={session.date}
+                                                onChange={(event) =>
+                                                    changeSessionField(index, 'date', event.target.value)
+                                                }
+                                                required
+                                            />
+                                        </label>
+                                        <label>
+                                            Время
+                                            <input
+                                                type="time"
+                                                value={session.time}
+                                                onChange={(event) =>
+                                                    changeSessionField(index, 'time', event.target.value)
+                                                }
+                                                required
+                                            />
+                                        </label>
+                                        <button
+                                            type="button"
+                                            disabled={editDraft.sessions.length === 1 || session.recorded}
+                                            title={
+                                                session.recorded
+                                                    ? 'Тренировку с отмеченными посещениями нельзя удалить, но можно перенести'
+                                                    : undefined
                                             }
-                                            required
-                                        />
-                                    </label>
-                                    <label>
-                                        Время
-                                        <input
-                                            type="time"
-                                            value={session.time}
-                                            onChange={(event) =>
-                                                changeSession(index, 'time', event.target.value)
+                                            onClick={() =>
+                                                setEditDraft({
+                                                    ...editDraft,
+                                                    sessions: editDraft.sessions.filter(
+                                                        (_, current) => current !== index,
+                                                    ),
+                                                })
                                             }
-                                            required
-                                        />
-                                    </label>
-                                    <button
-                                        type="button"
-                                        disabled={editDraft.sessions.length === 1}
-                                        onClick={() =>
-                                            setEditDraft({
-                                                ...editDraft,
-                                                sessions: editDraft.sessions.filter(
-                                                    (_, current) => current !== index,
-                                                ),
-                                            })
-                                        }
-                                    >
-                                        Удалить
-                                    </button>
+                                        >
+                                            Удалить
+                                        </button>
+                                    </div>
+                                    {(session.recorded || sessionMoved(session)) && (
+                                        <small className="schedule-note">
+                                            {session.recorded && 'Посещения отмечены. '}
+                                            {sessionMoved(session) &&
+                                                `Перенос с ${formatDate(session.originalStartsAt)}.`}
+                                        </small>
+                                    )}
                                 </div>
                             ))}
                             <button
@@ -134,7 +154,7 @@ export default function EditSubscriptionDialog({ selected, people, update, previ
                                 onClick={() =>
                                     setEditDraft({
                                         ...editDraft,
-                                        sessions: [...editDraft.sessions, { date: today(), time: '19:00' }],
+                                        sessions: [...editDraft.sessions, newDraftSession(today())],
                                     })
                                 }
                             >

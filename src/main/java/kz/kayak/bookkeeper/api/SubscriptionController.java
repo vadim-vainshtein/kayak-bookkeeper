@@ -102,7 +102,7 @@ public class SubscriptionController {
         return finalizedSubscriptionEditService.previewFinalizedSubscriptionEdit(id, body);
     }
 
-    @Operation(summary = "Полностью изменить рассчитанный абонемент", description = "Изменяет расписание, участников, вместимость и метаданные. При затронутых распределённых оплатах требует явного подтверждения.")
+    @Operation(summary = "Полностью изменить рассчитанный абонемент", description = "Изменяет расписание, участников, вместимость и метаданные. С sessionIds тренировку можно перенести на другую дату вместе с посещениями и разовыми начислениями гостей. При затронутых распределённых оплатах требует явного подтверждения.")
     @ApiResponse(responseCode = "409", description = "Нужно подтвердить затронутые распределённые оплаты либо абонемент уже завершён")
     @PutMapping("/subscriptions/{id}/finalized")
     public SubscriptionView updateFinalizedSubscription(@Parameter(description = "Идентификатор абонемента") @PathVariable long id, @Valid @RequestBody FinalizedSubscriptionUpdateRequest body) {

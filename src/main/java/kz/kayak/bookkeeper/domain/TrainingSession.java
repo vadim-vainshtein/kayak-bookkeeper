@@ -15,6 +15,7 @@ public class TrainingSession {
     public Long getPoolRentalAmount() { return poolRentalAmount; }
     public long getAttendanceRevision() { return attendanceRevision; }
     public void recordAttendance() { attendanceRevision++; }
+    public void reschedule(LocalDateTime startsAt) { this.startsAt = startsAt; }
     public void snapshotPoolRental(long amount) { this.poolRentalAmount = amount; }
     public Long getId() { return id; } public Subscription getSubscription() { return subscription; } public LocalDateTime getStartsAt() { return startsAt; }
 }

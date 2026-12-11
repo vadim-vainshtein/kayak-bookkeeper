@@ -1,10 +1,12 @@
 package kz.kayak.bookkeeper.service;
 
 import java.time.*;
+import java.util.Arrays;
 import java.util.List;
 import kz.kayak.bookkeeper.api.dto.*;
 import kz.kayak.bookkeeper.domain.*;
 import kz.kayak.bookkeeper.repository.PersonRepository;
+import kz.kayak.bookkeeper.repository.TrainingSessionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,6 +41,7 @@ public class AttendanceServiceTest {
     @Autowired BalanceService balances;
     @Autowired PaymentService payments;
     @Autowired ChargeService charges;
+    @Autowired TrainingSessionRepository sessionRepository;
 
     @Test
     void defaultsToAbsentAndSavesUnlimitedGuestsAtTodaysRateWithoutDuplicatingCharges() {
@@ -180,6 +183,84 @@ public class AttendanceServiceTest {
         assertThatThrownBy(() -> edits.updateFinalizedSubscription(subscription.id(), new FinalizedSubscriptionUpdateRequest(
                 List.of(TODAY.plusDays(6).atTime(19, 0)), List.of(new MemberRequest(next.id(), false, false, false)), 1, "Новое", null, false)))
                 .isInstanceOf(DomainException.class).hasMessageContaining("с сохранёнными посещениями");
+    }
+
+    @Test
+    void movesRecordedSessionToAnotherDateWithItsAttendanceAndGuestCharge() {
+        var member = person("Участник");
+        var guest = person("Гость");
+        var subscription = finalized(member, TODAY.minusDays(3).atTime(19, 0));
+        long id = subscription.sessions().getFirst().id();
+        attendance.saveAttendance(id, new AttendanceUpdateRequest(0L, List.of(member.id()), List.of(guest(guest, 250L))));
+        LocalDateTime moved = TODAY.minusDays(2).atTime(20, 30);
+        var updated = edits.updateFinalizedSubscription(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(moved), List.of(new MemberRequest(member.id(), false, false, false)), 1, null, null, false,
+                List.of(id)));
+        sessionRepository.flush();
+        assertThat(updated.sessions()).singleElement().satisfies(session -> {
+            assertThat(session.id()).isEqualTo(id);
+            assertThat(session.startsAt()).isEqualTo(moved);
+            assertThat(session.attendedCount()).isEqualTo(2);
+        });
+        assertThat(attendance.getAttendance(id).people()).filteredOn(AttendancePersonView::present).hasSize(2);
+        assertThat(balances.balance(guest.id()).charges()).singleElement().satisfies(charge -> {
+            assertThat(charge.amount()).isEqualTo(250);
+            assertThat(charge.chargedAt()).isEqualTo(moved.toLocalDate());
+            assertThat(charge.description()).isEqualTo("Разовая тренировка " + moved.toString().replace('T', ' '));
+        });
+        assertThat(balances.balance(member.id()).charges()).singleElement()
+                .satisfies(charge -> assertThat(charge.chargedAt()).isEqualTo(moved.toLocalDate()));
+    }
+
+    @Test
+    void swapsSessionDatesAndReplacesRemovedDateWithoutCollisions() {
+        var member = person("Участник");
+        var first = TODAY.minusDays(3).atTime(19, 0);
+        var second = TODAY.minusDays(2).atTime(19, 0);
+        var third = TODAY.minusDays(1).atTime(19, 0);
+        var subscription = finalized(member, first);
+        var expanded = edits.updateFinalizedSubscription(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(first, second, third), List.of(new MemberRequest(member.id(), false, false, false)), 1, null, null, false));
+        long firstId = expanded.sessions().get(0).id();
+        long secondId = expanded.sessions().get(1).id();
+        attendance.saveAttendance(firstId, new AttendanceUpdateRequest(0L, List.of(member.id()), List.of()));
+        var preview = edits.previewFinalizedSubscriptionEdit(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(second, first, third), List.of(new MemberRequest(member.id(), false, false, false)), 1, null, null, false,
+                Arrays.asList(firstId, secondId, null)));
+        assertThat(preview.requiresConfirmation()).isFalse();
+        // The recorded first session takes the second date, the second takes the first, the third is recreated.
+        var swapped = edits.updateFinalizedSubscription(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(second, first, third), List.of(new MemberRequest(member.id(), false, false, false)), 1, null, null, false,
+                Arrays.asList(firstId, secondId, null)));
+        sessionRepository.flush();
+        assertThat(swapped.sessions()).extracting(SessionView::startsAt).containsExactly(first, second, third);
+        assertThat(swapped.sessions()).extracting(SessionView::id).startsWith(secondId, firstId);
+        assertThat(swapped.sessions()).extracting(SessionView::attendedCount).containsExactly(0L, 1L, 0L);
+        assertThat(swapped.sessions().get(2).id()).isNotEqualTo(expanded.sessions().get(2).id());
+    }
+
+    @Test
+    void rejectsInvalidSessionMovesBeforeChangingAnything() {
+        var member = person("Участник");
+        var subscription = finalized(member, TODAY.minusDays(1).atTime(19, 0));
+        var other = finalized(member, TODAY.minusDays(2).atTime(19, 0));
+        long id = subscription.sessions().getFirst().id();
+        var members = List.of(new MemberRequest(member.id(), false, false, false));
+        attendance.saveAttendance(id, new AttendanceUpdateRequest(0L, List.of(member.id()), List.of()));
+        assertThatThrownBy(() -> edits.updateFinalizedSubscription(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(TODAY.plusDays(1).atTime(19, 0)), members, 1, null, null, false, List.of(id))))
+                .isInstanceOf(DomainException.class).hasMessageContaining("ещё не наступило");
+        assertThatThrownBy(() -> edits.previewFinalizedSubscriptionEdit(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(TODAY.minusDays(1).atTime(19, 0)), members, 1, null, null, false, List.of(other.sessions().getFirst().id()))))
+                .isInstanceOf(DomainException.class).hasMessageContaining("не относится к этому абонементу");
+        assertThatThrownBy(() -> edits.updateFinalizedSubscription(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(TODAY.minusDays(1).atTime(19, 0), TODAY.minusDays(3).atTime(19, 0)), members, 1, null, null, false, List.of(id, id))))
+                .isInstanceOf(DomainException.class).hasMessageContaining("дважды");
+        assertThatThrownBy(() -> edits.updateFinalizedSubscription(subscription.id(), new FinalizedSubscriptionUpdateRequest(
+                List.of(TODAY.minusDays(1).atTime(19, 0)), members, 1, null, null, false, List.of())))
+                .isInstanceOf(DomainException.class).hasMessageContaining("по длине");
+        assertThat(queries.getSubscription(subscription.id()).sessions()).singleElement()
+                .satisfies(session -> assertThat(session.startsAt()).isEqualTo(TODAY.minusDays(1).atTime(19, 0)));
     }
 
     private PersonView person(String name) { return people.createPerson(new PersonRequest(name, null, null)); }
