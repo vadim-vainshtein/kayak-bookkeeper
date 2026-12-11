@@ -176,7 +176,7 @@ export default function PersonBalanceTable({ personBalances, subscriptions = [],
                             <div><dt>{filtered ? 'Распределено' : 'Получено'}</dt><dd>{money(entry.paid)}</dd></div>
                         </dl>
                         <p className="mobile-free-context">Не распределено: {money(entry.unallocated)}{filtered && ' · справочно, вне итогов выбранных групп'}</p>
-                        {canPay && <button type="button" className="mobile-balance-pay primary" onClick={() => onPay(entry.personId)}
+                        {canPay && <button type="button" className="mobile-balance-pay" onClick={() => onPay(entry.personId)}
                             aria-label={`Принять оплату: ${entry.fullName}`}>Принять оплату</button>}
                         {canExpand && <>
                             <button type="button" className="mobile-balance-expand" aria-expanded={open} aria-controls={detailId}
