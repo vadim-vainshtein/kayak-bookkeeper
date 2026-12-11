@@ -117,7 +117,7 @@ public class AttendanceService {
                 charges.delete(charge);
             } else if (amount > 0) {
                 if (charge == null) entry.setCharge(charges.save(new Charge(person, session.getSubscription(), ChargeType.MANUAL,
-                        amount, session.getStartsAt().toLocalDate(), "Разовая тренировка " + session.getStartsAt().toString().replace('T', ' '))));
+                        amount, session.getStartsAt().toLocalDate(), guestChargeDescription(session.getStartsAt()))));
                 else charge.edit(amount, charge.getChargedAt(), charge.getDescription());
             }
             attendance.save(entry);
@@ -135,6 +135,10 @@ public class AttendanceService {
         session.recordAttendance();
         sessions.flush();
         return view(session);
+    }
+
+    static String guestChargeDescription(LocalDateTime startsAt) {
+        return "Разовая тренировка " + startsAt.toString().replace('T', ' ');
     }
 
     private Optional<Long> currentRate() {

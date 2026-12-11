@@ -163,6 +163,42 @@ test('finalized edits require preview and explicit confirmation before saving', 
     assert.equal(closed, 1);
 });
 
+test('editing a training date keeps the same input mounted and sends the moved session id', async () => {
+    const saved = [];
+    const subscription = {
+        ...finalized,
+        sessions: [
+            { id: 10, startsAt: '2026-11-10T19:00:00', attendanceRecorded: true },
+            { id: 11, startsAt: '2026-11-17T19:00:00', attendanceRecorded: false },
+        ],
+    };
+    const renderer = await render(
+        h(EditSubscriptionDialog, {
+            selected: subscription,
+            people: [],
+            preview: async () => ({ requiresConfirmation: false, allocatedPayments: [] }),
+            update: async (_, values) => {
+                saved.push(values);
+                return true;
+            },
+            onClose: () => {},
+        }),
+    );
+    const dateInput = () => renderer.root.findAll((node) => node.type === 'input' && node.props.type === 'date')[0];
+    const before = dateInput();
+    await act(async () => before.props.onChange({ target: { value: '2026-11-09' } }));
+    assert.equal(dateInput(), before, 'date input is not remounted while typing');
+    assert.equal(dateInput().props.value, '2026-11-09');
+    const notes = renderer.root.findAll((node) => node.type === 'small' && node.props.className === 'schedule-note');
+    assert.equal(notes.length, 1);
+    assert.match(notes[0].children.join(''), /Посещения отмечены\. Перенос с/);
+    const deleteButtons = renderer.root.findAll((node) => node.type === 'button' && node.children.includes('Удалить'));
+    assert.deepEqual(deleteButtons.map((button) => button.props.disabled), [true, false]);
+    await act(async () => renderer.root.findByType('form').props.onSubmit(event()));
+    assert.deepEqual(saved[0].startsAt, ['2026-11-09T19:00', '2026-11-17T19:00']);
+    assert.deepEqual(saved[0].sessionIds, [10, 11]);
+});
+
 test('failed preview keeps edit dialog open and never submits the update', async () => {
     let submitted = false;
     const renderer = await render(

@@ -88,6 +88,10 @@ textarea { resize: vertical; }
 .attendance-session-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; text-align: right; font-size: 12px; }
 .member-picker, .schedule-editor { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .member-picker legend, .schedule-editor legend { padding: 0 5px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.schedule-hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.schedule-item { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.schedule-item:first-of-type { border-top: 0; padding-top: 0; }
+.schedule-note { color: var(--muted); font-size: 12px; }
 .schedule-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
 .member-option { padding: 12px 0; border-top: 1px solid var(--line); color: var(--ink); }
 .member-option:first-of-type { border-top: 0; }
@@ -309,7 +313,9 @@ summary { cursor: pointer; color: var(--ink); font-size: 13px; overflow-wrap: an
     .report-payment-details > td, .report-person-details > td { padding-left: 12px; }
 }
 @media (max-width: 480px) {
-    .form-columns, .compact-form, .schedule-row, .report-period { grid-template-columns: 1fr; }
+    .form-columns, .compact-form, .report-period { grid-template-columns: 1fr; }
+    .schedule-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .schedule-row button { grid-column: 1 / -1; justify-self: start; }
     .compact-form button { justify-self: start; }
     .card { padding: 16px; }
     .page-content { padding-left: 16px; padding-right: 16px; }
