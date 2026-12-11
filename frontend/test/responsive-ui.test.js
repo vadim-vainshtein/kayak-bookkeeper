@@ -63,7 +63,7 @@ test('mobile balance cards keep free funds separate from selected group debt and
     const selected = [];
     const renderer = await render(h(PersonBalanceTable, { personBalances: [entry], subscriptions: [subscription], selectPerson: (id) => selected.push(id) }));
     const card = () => renderer.root.findByProps({ className: 'mobile-balance-card' });
-    assert.ok(text(card()).includes(`Оплачено${money(700)}`));
+    assert.ok(text(card()).includes(`Получено${money(700)}`));
     await act(async () => card().findByProps({ className: 'mobile-person-button' }).props.onClick());
     assert.deepEqual(selected, [7]);
     await act(async () => card().findByProps({ className: 'mobile-balance-expand' }).props.onClick());

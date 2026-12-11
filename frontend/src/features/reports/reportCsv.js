@@ -1,4 +1,5 @@
 import { chargeLabels, statusLabels } from '../../shared/labels.js';
+import { datedFileName, downloadCsv, toCsv } from '../../shared/csv.js';
 
 function personTotals(payments) {
     const people = new Map();
@@ -10,7 +11,6 @@ function personTotals(payments) {
     return [...people.values()];
 }
 
-const csvCell = (value) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
 
 export function financialReportCsv(report, subscriptionLabel, statusLabel = 'Все') {
     const rows = [
@@ -20,8 +20,8 @@ export function financialReportCsv(report, subscriptionLabel, statusLabel = 'В�
         [],
         ['Сводка', 'Сумма, ₸'],
         ['Начислено', report.summary.charged],
-        ['Оплачено', report.summary.allocatedPayments],
-        ['Недостача', report.summary.outstanding],
+        ['Распределено оплат', report.summary.allocatedPayments],
+        ['Долг каякеров', report.summary.outstanding],
         ['Аренда бассейна', report.summary.poolRentalCost],
         ['Прибыль клуба', report.summary.clubProfit],
         ['Касса сейчас', report.summary.cashBalance],
@@ -32,8 +32,8 @@ export function financialReportCsv(report, subscriptionLabel, statusLabel = 'В�
             'Статус',
             'Участников',
             'Начислено, ₸',
-            'Оплачено, ₸',
-            'Недостача, ₸',
+            'Распределено оплат, ₸',
+            'Долг, ₸',
             'Аренда бассейна, ₸',
             'Прибыль, ₸',
             'Касса сейчас, ₸',
@@ -54,7 +54,7 @@ export function financialReportCsv(report, subscriptionLabel, statusLabel = 'В�
         [
             'Абонемент',
             'Каякер',
-            'Оплачено, ₸',
+            'Распределено, ₸',
         ],
         ...report.subscriptions.flatMap((subscription) =>
             personTotals(subscription.payments).map((payment) => [
@@ -65,8 +65,9 @@ export function financialReportCsv(report, subscriptionLabel, statusLabel = 'В�
         ),
         [],
         ['Начисления без абонемента'],
-        ['Каякер', 'Тип', 'Описание', 'Начислено, ₸', 'Оплачено, ₸', 'Недостача, ₸'],
+        ['Дата', 'Каякер', 'Тип', 'Описание', 'Начислено, ₸', 'Распределено, ₸', 'Долг, ₸'],
         ...report.unassignedCharges.map((item) => [
+            item.chargedAt || '',
             item.personName,
             chargeLabels[item.type],
             item.description || '',
@@ -76,17 +77,9 @@ export function financialReportCsv(report, subscriptionLabel, statusLabel = 'В�
         ]),
     ];
 
-    return '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\n');
+    return toCsv(rows);
 }
 
 export function downloadFinancialReport(report, subscriptionLabel, statusLabel = 'Все') {
-    const blob = new Blob([financialReportCsv(report, subscriptionLabel, statusLabel)], {
-        type: 'text/csv;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'subscription-financial-report.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(financialReportCsv(report, subscriptionLabel, statusLabel), datedFileName('financial-report'));
 }

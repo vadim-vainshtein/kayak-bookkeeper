@@ -148,10 +148,10 @@ test('CSV exports per-person subscription totals without IDs and correctly escap
     );
     assert.ok(csv.startsWith('\uFEFF'));
     assert.ok(csv.includes('"Клуб, ""Весло""\nНоябрь"'));
-    assert.ok(csv.includes('"Абонемент","Каякер","Оплачено, ₸"'));
-    assert.ok(csv.includes('"Клуб, ""Весло""\nНоябрь","Каякер","30"'));
-    assert.ok(csv.includes('"Без названия","Рассчитан","1","100","30","70","20","10","25"'));
-    assert.ok(csv.includes('"Без названия","Другой каякер","30"'));
+    assert.ok(csv.includes('"Абонемент";"Каякер";"Распределено, ₸"'));
+    assert.ok(csv.includes('"Клуб, ""Весло""\nНоябрь";"Каякер";"30"'));
+    assert.ok(csv.includes('"Без названия";"Рассчитан";"1";"100";"30";"70";"20";"10";"25"'));
+    assert.ok(csv.includes('"Без названия";"Другой каякер";"30"'));
     assert.doesNotMatch(csv, /Дата оплаты|Способ оплаты|Примечание к оплате|Первая|2026-11-02|Бассейн|ID|41001|42002|43003|44004|45005|46006|Абонемент #|Начисление #/);
-    assert.ok(csv.includes('"Ручное начисление","","5","0","5"'));
+    assert.ok(csv.includes('"Ручное начисление";"";"5";"0";"5"'));
 });

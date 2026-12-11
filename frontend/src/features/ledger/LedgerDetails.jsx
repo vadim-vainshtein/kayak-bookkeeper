@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { balanceClass, balanceLabel, signedBalance, formatDate, money } from '../../shared/format.js';
+import { balanceClass, balanceLabel, balanceShort, formatDate, money } from '../../shared/format.js';
 import { chargeLabels, methodLabels } from '../../shared/labels.js';
 import { paymentRemaining } from './allocation.js';
 import { chargeTitle } from './chargeTitle.js';
@@ -29,16 +29,16 @@ export default function LedgerDetails({
                     <strong>{money(balance.charged)}</strong>
                 </div>
                 <div>
-                    <span className="muted">Оплачено</span>
+                    <span className="muted">Получено</span>
                     <strong>{money(balance.paid)}</strong>
                 </div>
                 <div>
-                    <span className="muted">Баланс</span>
+                    <span className="muted">Долг / переплата</span>
                     <strong
                         className={balanceClass(balance.balance)}
                         aria-label={balanceLabel(balance.balance)}
                     >
-                        {signedBalance(balance.balance)}
+                        {balanceShort(balance.balance)}
                     </strong>
                 </div>
             </section>

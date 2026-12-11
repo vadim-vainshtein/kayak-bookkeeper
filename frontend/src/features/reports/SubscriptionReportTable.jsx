@@ -27,14 +27,14 @@ export default function SubscriptionReportTable({ report }) {
                 </div>
             </div>
             <div className="balance-table-wrap">
-                <table className="balance-table report-table">
+                <table className="balance-table report-table stack-table">
                     <thead>
                         <tr>
                             <th scope="col">Абонемент</th>
                             <th scope="col">Участников</th>
                             <th scope="col">Начислено</th>
-                            <th scope="col">Оплачено</th>
-                            <th scope="col">Недостача</th>
+                            <th scope="col">Распределено</th>
+                            <th scope="col">Долг</th>
                             <th scope="col">Бассейн</th>
                             <th scope="col">Прибыль</th>
                             <th scope="col">Касса сейчас</th>
@@ -65,10 +65,10 @@ export default function SubscriptionReportTable({ report }) {
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td>{subscription.memberCount}</td>
-                                            <td>{money(subscription.charged)}</td>
-                                            <td>{money(subscription.allocatedPayments)}</td>
-                                            <td
+                                            <td data-label="Участников">{subscription.memberCount}</td>
+                                            <td data-label="Начислено">{money(subscription.charged)}</td>
+                                            <td data-label="Распределено">{money(subscription.allocatedPayments)}</td>
+                                            <td data-label="Долг"
                                                 className={
                                                     subscription.outstanding > 0
                                                         ? 'debt'
@@ -79,11 +79,11 @@ export default function SubscriptionReportTable({ report }) {
                                             >
                                                 {money(subscription.outstanding)}
                                             </td>
-                                            <td>{money(subscription.poolRentalCost)}</td>
-                                            <td className={subscription.clubProfit < 0 ? 'debt' : 'credit'}>
+                                            <td data-label="Бассейн">{money(subscription.poolRentalCost)}</td>
+                                            <td data-label="Прибыль" className={subscription.clubProfit < 0 ? 'debt' : 'credit'}>
                                                 {money(subscription.clubProfit)}
                                             </td>
-                                            <td className={subscription.cashBalance < 0 ? 'debt' : 'credit'}>
+                                            <td data-label="Касса сейчас" className={subscription.cashBalance < 0 ? 'debt' : 'credit'}>
                                                 {money(subscription.cashBalance)}
                                             </td>
                                         </tr>

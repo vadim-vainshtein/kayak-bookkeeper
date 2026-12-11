@@ -201,6 +201,6 @@ test('CSV download omits the selected unnamed subscription ID while preserving i
     await act(async () => renderer.root.findAllByType('button').find((button) => button.children.includes('Скачать CSV')).props.onClick());
     assert.equal(clicks, 1);
     const csv = await downloadedBlob.text();
-    assert.ok(csv.includes('"Абонементы","Без названия"'));
+    assert.ok(csv.includes('"Абонементы";"Без названия"'));
     assert.doesNotMatch(csv, /47007|Абонемент #/);
 });
