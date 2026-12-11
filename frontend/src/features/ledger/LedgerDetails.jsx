@@ -15,7 +15,10 @@ export default function LedgerDetails({
     openEdit,
     openPaymentEdit,
     setAllocationPayment,
+    autoAllocate,
+    submitting = false,
 }) {
+    const hasOutstanding = charges.some((charge) => charge.amount > charge.allocated);
     const [showSettled, setShowSettled] = useState(false);
     const visibleCharges = showSettled ? charges : charges.filter((charge) => charge.amount > charge.allocated);
     const visiblePayments = showSettled ? payments : payments.filter((payment) => paymentRemaining(payment) > 0);
@@ -135,9 +138,15 @@ export default function LedgerDetails({
                                             <small className="muted">
                                                 Не распределено: {money(paymentRemaining(payment))}
                                             </small>
-                                            {!readOnly && <button onClick={() => setAllocationPayment(payment)}>
-                                                Распределить
-                                            </button>}
+                                            {!readOnly && <div className="button-group">
+                                                {autoAllocate && hasOutstanding && <button type="button" disabled={submitting} onClick={() => autoAllocate(payment.id)}
+                                                    title="Закрыть неоплаченные начисления по порядку дат">
+                                                    Автоматически
+                                                </button>}
+                                                <button onClick={() => setAllocationPayment(payment)}>
+                                                    Распределить
+                                                </button>
+                                            </div>}
                                         </div>
                                     )}
                                 </li>

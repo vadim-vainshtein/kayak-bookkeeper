@@ -9,9 +9,14 @@ import LedgerDetails from './LedgerDetails.jsx';
 import PersonBalanceTable from './PersonBalanceTable.jsx';
 import { paymentRemaining } from './allocation.js';
 import DetailPage from '../../components/DetailPage.jsx';
+import PersonStatement from './PersonStatement.jsx';
+import PersonPicker from './PersonPicker.jsx';
 
 export default function Ledger(props) {
-    const { personId, personBalances, subscriptions, selectPerson } = props;
+    const { personId, personBalances, subscriptions, selectPerson, readOnly = false } = props;
+    const [payIntent, setPayIntent] = useState(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const pay = (id) => { setPickerOpen(false); setPayIntent(id); selectPerson(id); };
     const tablePanel = useRef(null);
     const previousPerson = useRef(null);
     useLayoutEffect(() => {
@@ -22,8 +27,16 @@ export default function Ledger(props) {
         previousPerson.current = personId;
     }, [personId]);
     return <>
-        <div ref={tablePanel} hidden={Boolean(personId)}><PersonBalanceTable personBalances={personBalances} subscriptions={subscriptions} selectPerson={selectPerson} /></div>
-        {personId && <PersonLedger key={personId} {...props} />}
+        <div ref={tablePanel} hidden={Boolean(personId)}>
+            {!readOnly && <div className="page-actions">
+                <button type="button" className="primary" onClick={() => setPickerOpen(true)}>Принять оплату</button>
+            </div>}
+            <PersonBalanceTable personBalances={personBalances} subscriptions={subscriptions} selectPerson={selectPerson}
+                onPay={readOnly ? undefined : pay} readOnly={readOnly} />
+        </div>
+        {!readOnly && <PersonPicker open={pickerOpen} people={personBalances} onPick={pay} onClose={() => setPickerOpen(false)} />}
+        {personId && <PersonLedger key={personId} {...props} openPayment={payIntent === personId}
+            onPaymentOpened={() => setPayIntent(null)} />}
     </>;
 }
 
@@ -42,9 +55,19 @@ function PersonLedger({
     allocatePayment,
     savePayment,
     cancelAllocation,
+    autoAllocate,
+    openPayment = false,
+    onPaymentOpened,
 }) {
     const [chargeDialog, setChargeDialog] = useState(false);
     const [paymentDialog, setPaymentDialog] = useState(false);
+    const [view, setView] = useState('operations');
+    useLayoutEffect(() => {
+        if (openPayment && balance && !readOnly) {
+            setPaymentDialog(true);
+            onPaymentOpened?.();
+        }
+    }, [openPayment, balance, readOnly]);
     const [allocationPayment, setAllocationPayment] = useState(null);
     const [editingCharge, setEditingCharge] = useState(null);
     const [editingPaymentId, setEditingPaymentId] = useState(null);
@@ -67,7 +90,13 @@ function PersonLedger({
                     </p>
                 ) : (
                     <div className="ledger">
-                        <LedgerDetails
+                        <nav className="detail-tabs no-print" aria-label="Вид данных каякера">
+                            <button type="button" aria-pressed={view === 'operations'} onClick={() => setView('operations')}>Операции</button>
+                            <button type="button" aria-pressed={view === 'statement'} onClick={() => setView('statement')}>Выписка</button>
+                        </nav>
+                        {view === 'statement' && <PersonStatement personName={person?.fullName || ''} charges={charges}
+                            payments={payments} subscriptions={subscriptions} />}
+                        {view === 'operations' && <LedgerDetails
                             key={personId}
                             readOnly={readOnly}
                             balance={balance}
@@ -79,7 +108,9 @@ function PersonLedger({
                             openEdit={setEditingCharge}
                             openPaymentEdit={setEditingPaymentId}
                             setAllocationPayment={setAllocationPayment}
-                        />
+                            autoAllocate={readOnly ? undefined : autoAllocate}
+                            submitting={submitting}
+                        />}
                         {!readOnly && <><AddChargeDialog
                             open={chargeDialog}
                             subscriptions={subscriptions}

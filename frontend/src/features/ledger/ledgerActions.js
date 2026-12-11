@@ -53,10 +53,14 @@ export function createLedgerActions({ api, run, submit, loadBalance, refreshBala
                         paidAt: form.get('paidAt'),
                         method: form.get('method'),
                         note: form.get('note') || null,
-                        chargeId: form.get('chargeId') ? Number(form.get('chargeId')) : null,
-                        allocationAmount: form.get('allocationAmount')
-                            ? Number(form.get('allocationAmount'))
-                            : null,
+                        ...(form.get('chargeId') === 'auto'
+                            ? { chargeId: null, allocationAmount: null, autoAllocate: true }
+                            : {
+                                chargeId: form.get('chargeId') ? Number(form.get('chargeId')) : null,
+                                allocationAmount: form.get('allocationAmount')
+                                    ? Number(form.get('allocationAmount'))
+                                    : null,
+                            }),
                     }),
                 });
                 await Promise.all([loadBalance(id), refreshBalances()]);
@@ -72,6 +76,11 @@ export function createLedgerActions({ api, run, submit, loadBalance, refreshBala
             });
             await Promise.all([loadBalance(personId), refreshBalances()]);
         }, 'Оплата распределена.');
+    const autoAllocate = (paymentId) =>
+        run(async () => {
+            await api(`/api/payments/${paymentId}/auto-allocate`, { method: 'POST' });
+            await Promise.all([loadBalance(personId), refreshBalances()]);
+        }, 'Оплата распределена по старейшим долгам.');
     const mutatePayment = (request, success, onError) =>
         run(async () => {
             try {
@@ -92,5 +101,5 @@ export function createLedgerActions({ api, run, submit, loadBalance, refreshBala
             () => api(`/api/payments/${paymentId}/allocations/${allocationId}`, { method: 'DELETE' }),
             'Распределение оплаты отменено.', onError,
         );
-    return { addCharge, saveCharge, deleteCharge, addPayment, allocatePayment, savePayment, cancelAllocation };
+    return { addCharge, saveCharge, deleteCharge, addPayment, allocatePayment, autoAllocate, savePayment, cancelAllocation };
 }

@@ -6,6 +6,8 @@ import { suggestedAllocation, validAllocation } from './allocation.js';
 import { chargeTitle } from './chargeTitle.js';
 import MoneyInput from '../../components/MoneyInput.jsx';
 
+export const AUTO = 'auto';
+
 export default function AddPaymentDialog({ open, outstanding, subscriptions, personId, addPayment, submitting, onClose }) {
     const [allocationError, setAllocationError] = useState('');
     const [newPaymentAmount, setNewPaymentAmount] = useState('');
@@ -15,10 +17,12 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
         setAllocationError('');
         if (open) {
             setNewPaymentAmount('');
-            setNewPaymentChargeId('');
+            setNewPaymentChargeId(outstanding.length ? AUTO : '');
             setNewPaymentAllocationAmount('');
         }
     }, [open]);
+    const auto = newPaymentChargeId === AUTO;
+    const outstandingTotal = outstanding.reduce((sum, charge) => sum + charge.amount - charge.allocated, 0);
     const suggestNewPaymentAllocation = (amount, chargeId) => {
         setNewPaymentAllocationAmount(
             suggestedAllocation(
@@ -32,7 +36,7 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
         const form = new FormData(event.currentTarget);
         const charge = outstanding.find((item) => item.id === Number(form.get('chargeId')));
         if (
-            form.get('chargeId') &&
+            form.get('chargeId') && form.get('chargeId') !== AUTO &&
             !validAllocation(form.get('allocationAmount'), form.get('amount'), charge)
         ) {
             setAllocationError('Сумма распределения не должна превышать сумму оплаты и остаток начисления.');
@@ -59,6 +63,15 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
                         required
                     />
                 </label>
+                {outstandingTotal > 0 && <div className="payment-debt-hint">
+                    <span className="muted">Неоплаченные начисления: {money(outstandingTotal)}</span>
+                    <button type="button" onClick={() => {
+                        const amount = String(outstandingTotal);
+                        setNewPaymentAmount(amount);
+                        suggestNewPaymentAllocation(amount, newPaymentChargeId);
+                        setAllocationError('');
+                    }}>Подставить всю сумму</button>
+                </div>}
                 <label>
                     Дата оплаты <span className="required">*</span>
                     <input name="paidAt" type="date" defaultValue={today()} required />
@@ -89,6 +102,7 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
                             setAllocationError('');
                         }}
                     >
+                        {outstanding.length > 0 && <option value={AUTO}>Автоматически: сначала старые долги</option>}
                         <option value="">Не распределять</option>
                         {outstanding.map((charge) => (
                             <option key={charge.id} value={charge.id}>
@@ -97,7 +111,8 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
                         ))}
                     </select>
                 </label>
-                <label>
+                {auto && <p className="field-help">Оплата закроет неоплаченные начисления по порядку дат, начиная с самого старого. Остаток останется нераспределённым.</p>}
+                {!auto && <label>
                     Сумма распределения, ₸
                     <MoneyInput
                         name="allocationAmount"
@@ -115,7 +130,7 @@ export default function AddPaymentDialog({ open, outstanding, subscriptions, per
                             {allocationError}
                         </small>
                     )}
-                </label>
+                </label>}
                 <div className="dialog-actions">
                     <button className="primary" disabled={submitting}>
                         Зарегистрировать
