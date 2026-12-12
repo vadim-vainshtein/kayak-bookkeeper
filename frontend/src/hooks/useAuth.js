@@ -3,35 +3,35 @@ import { createApi } from '../api.js';
 import { clearStoredAuth, readStoredAuth, storeAuth } from './authStorage.js';
 
 export default function useAuth() {
-    const [stored] = useState(readStoredAuth);
-    const [authorization, setAuthorizationState] = useState(stored?.authorization || null);
+    const [stored] = useState(() => readStoredAuth());
+    const [authorization, setAuthorization] = useState(stored?.authorization || null);
     const [account, setAccount] = useState(stored?.account || null);
-    const [remember, setRemember] = useState(Boolean(stored?.remember));
-    const logout = () => {
+    const expire = () => {
         clearStoredAuth();
-        setAuthorizationState(null);
+        setAuthorization(null);
     };
-    const api = useMemo(() => createApi(authorization, logout), [authorization]);
+    const logout = () => {
+        if (authorization && typeof globalThis.fetch === 'function') {
+            globalThis.fetch('/api/auth/token', { method: 'DELETE', headers: { Authorization: authorization } }).catch(() => {});
+        }
+        expire();
+    };
+    const api = useMemo(() => createApi(authorization, expire), [authorization]);
     useEffect(() => {
-        // A stored login may be stale (password changed elsewhere): re-check it once.
+        // A stored token may have been revoked (restart, password change elsewhere): re-check it once.
         if (!stored?.authorization || typeof globalThis.fetch !== 'function') return;
         globalThis.fetch('/api/account', { headers: { Authorization: stored.authorization } })
             .then(async (response) => {
-                if (response.status === 401) logout();
+                if (response.status === 401) expire();
                 else if (response.ok) setAccount(await response.json());
             })
             .catch(() => {});
     }, []);
-    const login = (nextAuthorization, nextAccount, nextRemember = false) => {
-        storeAuth({ authorization: nextAuthorization, account: nextAccount, remember: nextRemember });
-        setRemember(nextRemember);
+    const login = ({ token, expiresAt, account: nextAccount }, remember = false) => {
+        const nextAuthorization = `Bearer ${token}`;
+        storeAuth({ authorization: nextAuthorization, account: nextAccount, expiresAt, remember });
         setAccount(nextAccount);
-        setAuthorizationState(nextAuthorization);
+        setAuthorization(nextAuthorization);
     };
-    const setAuthorization = (nextAuthorization) => {
-        if (nextAuthorization) storeAuth({ authorization: nextAuthorization, account, remember });
-        else clearStoredAuth();
-        setAuthorizationState(nextAuthorization);
-    };
-    return { authorization, account, user: account?.login, api, login, logout, setAuthorization };
+    return { authorization, account, user: account?.login, api, login, logout };
 }

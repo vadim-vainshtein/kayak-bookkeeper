@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
+const decode = (part) => {
+    try { return decodeURIComponent(part); } catch { return ''; }
+};
+
 export const parseRoute = (hash = '') => {
-    const [tab, param] = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+    const [tab, param] = hash.replace(/^#\/?/, '').split('/').map(decode);
     return { tab: tab || 'overview', param: param || null };
 };
 

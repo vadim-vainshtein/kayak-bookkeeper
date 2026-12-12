@@ -73,9 +73,9 @@ public class PaymentService {
     private long allocateOldestFirst(Payment payment) {
         long free = payment.getAmount() - payments.allocatedFor(payment);
         long allocatedNow = 0;
-        for (Charge candidate : charges.findByPersonOrderByChargedAtAscIdAsc(payment.getPerson())) {
+        for (Long chargeId : charges.idsByPersonOldestFirst(payment.getPerson())) {
             if (free <= 0) break;
-            Charge charge = lockedCharge(candidate.getId());
+            Charge charge = lockedCharge(chargeId);
             long open = charge.getAmount() - charges.allocatedFor(charge);
             if (open <= 0) continue;
             long amount = Math.min(open, free);

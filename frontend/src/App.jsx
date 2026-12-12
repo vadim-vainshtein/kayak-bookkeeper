@@ -32,7 +32,7 @@ export default function App() {
 }
 
 function ClubApp({ auth }) {
-    const { authorization, user, account, api, setAuthorization } = auth;
+    const { authorization, user, account, api } = auth;
     const readOnly = account.role !== 'ADMIN';
     const [navigationBlocked, setNavigationBlocked] = useState(false);
     const blockedRef = useRef(false);
@@ -81,7 +81,7 @@ function ClubApp({ auth }) {
         refreshBalances,
         personId,
     });
-    const { changePassword } = createAccountActions({ api, submit, user, setAuthorization });
+    const { changePassword } = createAccountActions({ api, submit });
     const content = {
         overview: <Overview readOnly={readOnly} people={people} personBalances={personBalances} subscriptions={subscriptions}
             rates={rates} go={navigate} api={api} />,

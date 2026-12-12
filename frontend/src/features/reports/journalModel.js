@@ -30,12 +30,23 @@ export function filterJournal(payments, query) {
     return payments.filter((payment) => `${payment.personName} ${payment.note || ''}`.toLocaleLowerCase('ru').includes(needle));
 }
 
-export function journalCsvRows(journal, payments, methodLabel) {
-    const { summary } = journal;
+const sum = (payments, pick) => payments.reduce((total, payment) => total + pick(payment), 0);
+
+export function journalCsvRows(journal, payments, methodLabel, query = '') {
+    // With a search the totals must match the exported rows, not the whole period.
+    const summary = query.trim() ? {
+        received: sum(payments, (payment) => payment.amount),
+        cash: sum(payments, (payment) => (payment.method === 'CASH' ? payment.amount : 0)),
+        transfer: sum(payments, (payment) => (payment.method === 'TRANSFER' ? payment.amount : 0)),
+        other: sum(payments, (payment) => (payment.method === 'OTHER' ? payment.amount : 0)),
+        unallocated: sum(payments, (payment) => payment.unallocated),
+        charged: journal.summary.charged,
+    } : journal.summary;
     return [
         ['Журнал оплат'],
-        ['Период', `${journal.from || 'с начала учёта'} — ${journal.to || 'по сегодня'}`],
+        ['Период', `${journal.from || 'с начала учёта'} — ${journal.to || 'без ограничения'}`],
         ['Способ оплаты', methodLabel],
+        ...(query.trim() ? [['Поиск', query.trim()]] : []),
         [],
         ['Сводка', 'Сумма, ₸'],
         ['Получено всего', summary.received],
@@ -43,7 +54,7 @@ export function journalCsvRows(journal, payments, methodLabel) {
         ['Перевод', summary.transfer],
         ['Другое', summary.other],
         ['Не распределено', summary.unallocated],
-        ['Начислено за период', summary.charged],
+        ['Начислено за период (все способы оплаты)', summary.charged],
         [],
         ['Дата', 'Каякер', 'Способ', 'Сумма, ₸', 'Распределено, ₸', 'Не распределено, ₸', 'Заметка'],
         ...payments.map((payment) => [payment.paidAt, payment.personName, methodLabels[payment.method] || payment.method,

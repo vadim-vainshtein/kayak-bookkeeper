@@ -9,13 +9,25 @@ export default function Login({ onLogin }) {
 
     async function submit(event) {
         event.preventDefault();
-        const authorization = basicAuth(login, password);
-        const response = await fetch('/api/account', { headers: { Authorization: authorization } });
-        if (!response.ok) {
-            setError('Неверный логин или пароль.');
+        setError('');
+        let response;
+        try {
+            response = await fetch('/api/auth/token', {
+                method: 'POST',
+                headers: { Authorization: basicAuth(login, password), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ remember }),
+            });
+        } catch {
+            setError('Сервер недоступен. Проверьте подключение.');
             return;
         }
-        onLogin(authorization, await response.json(), remember);
+        if (!response.ok) {
+            setError(response.status === 401 ? 'Неверный логин или пароль.' : 'Не удалось войти. Попробуйте ещё раз.');
+            return;
+        }
+        const session = await response.json();
+        setPassword('');
+        onLogin(session, remember);
     }
 
     return (
@@ -46,7 +58,7 @@ export default function Login({ onLogin }) {
                     </label>
                     <label className="checkbox">
                         <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-                        Запомнить на этом устройстве
+                        Запомнить на этом устройстве на 30 дней
                     </label>
                     <button className="primary" type="submit">
                         Войти

@@ -37,7 +37,7 @@ export default function PaymentJournal({ api, onOpenPerson }) {
     };
     const payments = journal ? filterJournal(journal.payments, query) : [];
     const methodLabel = applied?.method ? methodLabels[applied.method] : 'Все';
-    const exportCsv = () => downloadCsv(toCsv(journalCsvRows(journal, payments, methodLabel)), datedFileName('payments'));
+    const exportCsv = () => downloadCsv(toCsv(journalCsvRows(journal, payments, methodLabel, query)), datedFileName('payments'));
     const summary = journal?.summary;
     return <div className="reports">
         <section className="card">

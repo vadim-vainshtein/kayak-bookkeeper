@@ -4,7 +4,11 @@ import { buildStatement, statementCsvRows } from '../src/features/ledger/stateme
 import { journalQuery, filterJournal, periodPresets, journalCsvRows } from '../src/features/reports/journalModel.js';
 import { parseRoute, routeHash } from '../src/hooks/useHashRoute.js';
 import { readStoredAuth, storeAuth, clearStoredAuth } from '../src/hooks/authStorage.js';
-import { moneyDigits, groupDigits } from '../src/components/MoneyInput.jsx';
+import MoneyInput, { moneyDigits, groupDigits, parseMoney } from '../src/components/MoneyInput.jsx';
+import { createElement as h } from 'react';
+import { act, create } from 'react-test-renderer';
+
+const text = (node) => typeof node === 'string' ? node : (node?.children || []).map(text).join('');
 import { toCsv } from '../src/shared/csv.js';
 import { createLedgerActions } from '../src/features/ledger/ledgerActions.js';
 
@@ -48,9 +52,10 @@ test('routes round-trip through the address hash', () => {
     assert.deepEqual(parseRoute('#/ledger/12'), { tab: 'ledger', param: '12' });
     assert.equal(routeHash('reports', 'journal'), '#/reports/journal');
     assert.equal(routeHash('ledger', null), '#/ledger');
+    assert.deepEqual(parseRoute('#/ledger/%E0%A4%A'), { tab: 'ledger', param: null }, 'a broken address does not crash the app');
 });
 
-test('login is kept per tab unless remembered, and sign-out clears both stores', (t) => {
+test('only an unexpired session token is kept, per tab unless remembered, never a Basic password', (t) => {
     const store = () => { const data = new Map(); return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) }; };
     const saved = ['sessionStorage', 'localStorage'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
     for (const [name] of saved) Object.defineProperty(globalThis, name, { value: store(), configurable: true, writable: true });
@@ -58,19 +63,64 @@ test('login is kept per tab unless remembered, and sign-out clears both stores',
         if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name];
     } });
     const account = { id: 1, login: 'admin', role: 'ADMIN' };
-    storeAuth({ authorization: 'Basic a', account, remember: false });
-    assert.deepEqual(readStoredAuth(), { authorization: 'Basic a', account, remember: false });
+    const expiresAt = '2026-12-12T12:00:00Z';
+    const before = Date.parse('2026-12-12T00:00:00Z');
+    storeAuth({ authorization: 'Bearer a', account, expiresAt, remember: false });
+    assert.deepEqual(readStoredAuth(before), { authorization: 'Bearer a', account, expiresAt, remember: false });
     assert.equal(globalThis.localStorage.getItem('kayak-bookkeeper-auth'), null);
-    storeAuth({ authorization: 'Basic b', account, remember: true });
+    storeAuth({ authorization: 'Bearer b', account, expiresAt, remember: true });
     assert.equal(globalThis.sessionStorage.getItem('kayak-bookkeeper-auth'), null);
-    assert.equal(readStoredAuth().remember, true);
+    assert.equal(readStoredAuth(before).remember, true);
+    assert.equal(readStoredAuth(Date.parse('2026-12-12T12:00:01Z')), null, 'expired tokens are dropped');
+    assert.equal(globalThis.localStorage.getItem('kayak-bookkeeper-auth'), null);
+    storeAuth({ authorization: 'Basic YWRtaW46c2VjcmV0', account, expiresAt, remember: true });
+    assert.equal(globalThis.localStorage.getItem('kayak-bookkeeper-auth'), null, 'a password header is never stored');
+    globalThis.localStorage.setItem('kayak-bookkeeper-auth', JSON.stringify({ authorization: 'Basic YWRtaW46c2VjcmV0', account }));
+    assert.equal(readStoredAuth(before), null, 'a Basic header left by an older version is removed');
+    assert.equal(globalThis.localStorage.getItem('kayak-bookkeeper-auth'), null);
+    storeAuth({ authorization: 'Bearer c', account, expiresAt, remember: false });
     clearStoredAuth();
-    assert.equal(readStoredAuth(), null);
+    assert.equal(readStoredAuth(before), null);
+});
+
+test('amount parsing never silently changes the number', () => {
+    assert.deepEqual(parseMoney('15 000'), { digits: '15000', error: '' });
+    assert.deepEqual(parseMoney('15\u00a0000 ₸'), { digits: '15000', error: '' });
+    assert.deepEqual(parseMoney('1 500,00'), { digits: '1500', error: '' });
+    assert.deepEqual(parseMoney('1500.'), { digits: '1500', error: '' });
+    assert.deepEqual(parseMoney(''), { digits: '', error: '' });
+    for (const [input, message] of [['1500.50', 'целых тенге'], ['1,5', 'целых тенге'], ['1.500', 'целых тенге'],
+        ['-200', 'отрицательной'], ['−200', 'отрицательной'], ['12a', 'цифрами'], ['1 500,00,00', 'цифрами']]) {
+        const result = parseMoney(input);
+        assert.equal(result.digits, '', input);
+        assert.ok(result.error.includes(message), `${input}: ${result.error}`);
+    }
+});
+
+test('amount field shows a format error and submits nothing until it is fixed', async () => {
+    const changes = [];
+    let renderer;
+    await act(async () => { renderer = create(h(MoneyInput, { name: 'amount', min: '1', onChange: (event) => changes.push(event.target.value) })); });
+    const field = () => renderer.root.find((node) => node.type === 'input' && node.props.type !== 'hidden');
+    const hidden = () => renderer.root.find((node) => node.type === 'input' && node.props.type === 'hidden');
+    await act(async () => field().props.onChange({ target: { value: '1500.50' } }));
+    assert.equal(hidden().props.value, '');
+    assert.equal(field().props['aria-invalid'], true);
+    assert.ok(text(renderer.root.findByProps({ role: 'alert' })).includes('целых тенге'));
+    await act(async () => field().props.onChange({ target: { value: '-200' } }));
+    assert.equal(hidden().props.value, '');
+    await act(async () => field().props.onChange({ target: { value: '1 500,00' } }));
+    assert.equal(hidden().props.value, '1500');
+    assert.equal(renderer.root.findAllByProps({ role: 'alert' }).length, 0);
+    await act(async () => field().props.onChange({ target: { value: '25000' } }));
+    assert.equal(field().props.value, '25\u00a0000');
+    assert.deepEqual(changes, ['', '', '1500', '25000']);
 });
 
 test('amount input keeps digits only and groups thousands', () => {
     assert.equal(moneyDigits('15 000 ₸'), '15000');
     assert.equal(moneyDigits('007'), '7');
+    assert.equal(moneyDigits('1500.50'), '');
     assert.equal(groupDigits('1234567'), '1 234 567');
 });
 
