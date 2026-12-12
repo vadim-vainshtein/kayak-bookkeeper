@@ -3,6 +3,7 @@ import Modal from '../../components/Modal.jsx';
 import DetailPage from '../../components/DetailPage.jsx';
 import { useNavigationLock } from '../../components/NavigationLock.jsx';
 import { formatDate, money } from '../../shared/format.js';
+import MoneyInput from '../../components/MoneyInput.jsx';
 
 function AttendanceSurface({ page, onClose, saving, title, children }) {
     return page ? <DetailPage className="attendance-page" title={title} backLabel="К абонементу" onBack={onClose} busy={saving}>{children}</DetailPage>
@@ -132,7 +133,7 @@ export default function AttendanceDialog({ session, people, api, readOnly = fals
                                     onClick={() => setGuests(guests.filter((person) => person.key !== guest.key))}>Убрать</button>}
                             </div>
                             <label>Начисление, ₸ · {guest.personName}
-                                <input type="number" min={guest.allocated} step="1" required value={guest.amount} disabled={disabled}
+                                <MoneyInput min={guest.allocated} required value={guest.amount} disabled={disabled}
                                     onChange={(event) => setGuests(guests.map((person) => person.key === guest.key ? { ...person, amount: event.target.value } : person))} />
                             </label>
                             {guest.allocated > 0 && <small className="muted">Распределено {money(guest.allocated)}. Чтобы убрать гостя или уменьшить сумму ниже оплаты, сначала отмените распределение в разделе оплат.</small>}

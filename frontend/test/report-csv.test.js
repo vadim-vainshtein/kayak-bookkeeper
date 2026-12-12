@@ -19,14 +19,14 @@ test('CSV sums all allocations per person and subscription while keeping same-na
         ],
         unassignedCharges: [],
     }, 'Все');
-    assert.ok(csv.includes('"Касса сейчас","170"'));
+    assert.ok(csv.includes('"Касса сейчас";"170"'));
     assert.ok(csv.includes('"Касса сейчас, ₸"'));
     const breakdown = csv.split('"Разбивка оплат по абонементам"\n')[1].split('\n\n')[0];
     assert.equal(breakdown, [
-        '"Абонемент","Каякер","Оплачено, ₸"',
-        '"Первый","Алия","100"',
-        '"Первый","Алия","20"',
-        '"Второй","Алия","50"',
+        '"Абонемент";"Каякер";"Распределено, ₸"',
+        '"Первый";"Алия";"100"',
+        '"Первый";"Алия";"20"',
+        '"Второй";"Алия";"50"',
     ].join('\n'));
     assert.doesNotMatch(csv, /Детали|2026-11-01|CASH|Бассейн|Дата оплаты|Способ оплаты|Начисление"/);
 });

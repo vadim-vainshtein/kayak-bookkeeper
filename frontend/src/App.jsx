@@ -17,6 +17,8 @@ import usePersonBalance from './hooks/usePersonBalance.js';
 import useFinancialReport from './hooks/useFinancialReport.js';
 import useAttendanceReport from './hooks/useAttendanceReport.js';
 import useInlineValidation from './hooks/useInlineValidation.js';
+import useHashRoute from './hooks/useHashRoute.js';
+import { useEffect } from 'react';
 import { createPeopleActions } from './features/people/peopleActions.js';
 import { createRateActions } from './features/rates/rateActions.js';
 import { createSubscriptionActions } from './features/subscriptions/subscriptionActions.js';
@@ -30,15 +32,25 @@ export default function App() {
 }
 
 function ClubApp({ auth }) {
-    const { authorization, user, account, api, setAuthorization } = auth;
+    const { authorization, user, account, api } = auth;
     const readOnly = account.role !== 'ADMIN';
-    const [tab, setTab] = useState('overview');
+    const [navigationBlocked, setNavigationBlocked] = useState(false);
+    const blockedRef = useRef(false);
+    blockedRef.current = navigationBlocked;
+    const route = useHashRoute(() => !blockedRef.current);
+    const adminTabs = ['users', 'password'];
+    const knownTabs = ['overview', 'subscriptions', 'people', 'ledger', 'reports', 'rates', 'more', ...adminTabs];
+    const tab = knownTabs.includes(route.tab) && !(readOnly && adminTabs.includes(route.tab)) ? route.tab : 'overview';
     const pageHeading = useRef(null);
     useLayoutEffect(() => { pageHeading.current?.focus(); }, [tab]);
-    const [navigationBlocked, setNavigationBlocked] = useState(false);
-    const navigate = (next) => { if (!navigationBlocked) setTab(next); };
-    const logout = () => { if (!navigationBlocked) auth.logout(); };
-    const [reportType, setReportType] = useState('financial');
+    const navigate = (next, param) => { if (!navigationBlocked) route.go(next, param); };
+    const logout = () => {
+        if (navigationBlocked) return;
+        route.go('overview', null, { replace: true });
+        auth.logout();
+    };
+    const reportType = tab === 'reports' && ['financial', 'journal', 'attendance'].includes(route.param) ? route.param : 'financial';
+    const setReportType = (type) => route.go('reports', type, { replace: true });
     const { submitting, error, message, setError, run, submit } = useMutation();
     const { people, personBalances, subscriptions, rates, loading, load, refreshBalances } = useClubData(
         api,
@@ -46,6 +58,14 @@ function ClubApp({ auth }) {
         setError,
     );
     const { personId, balance, loadBalance, selectPerson, showPeople } = usePersonBalance(api, setError);
+    const routePerson = tab === 'ledger' && /^\d+$/.test(route.param || '') ? Number(route.param) : null;
+    const startPayment = tab === 'ledger' && route.param === 'pay';
+    useEffect(() => {
+        if (routePerson != null && routePerson !== personId) selectPerson(routePerson);
+        else if (routePerson == null && personId != null) showPeople();
+    }, [routePerson]);
+    const openPerson = (id) => navigate('ledger', id);
+    const backToPeople = () => route.go('ledger');
     const { financialReport, reportLoading, loadFinancialReport } = useFinancialReport(api, setError);
     const { attendanceReport, attendanceLoading, attendanceError, loadAttendanceReport } = useAttendanceReport(api);
     useInlineValidation();
@@ -53,7 +73,7 @@ function ClubApp({ auth }) {
     const { createRate, endRate } = createRateActions({ api, submit, load });
     const { createSubscription, previewSubscriptionUpdate, updateSubscription, finalize, complete } =
         createSubscriptionActions({ api, submit, load, run, setError });
-    const { addCharge, saveCharge, deleteCharge, addPayment, allocatePayment, savePayment, cancelAllocation } = createLedgerActions({
+    const { addCharge, saveCharge, deleteCharge, addPayment, allocatePayment, autoAllocate, savePayment, cancelAllocation } = createLedgerActions({
         api,
         run,
         submit,
@@ -61,9 +81,10 @@ function ClubApp({ auth }) {
         refreshBalances,
         personId,
     });
-    const { changePassword } = createAccountActions({ api, submit, user, setAuthorization });
+    const { changePassword } = createAccountActions({ api, submit });
     const content = {
-        overview: <Overview readOnly={readOnly} people={people} subscriptions={subscriptions} rates={rates} go={navigate} />,
+        overview: <Overview readOnly={readOnly} people={people} personBalances={personBalances} subscriptions={subscriptions}
+            rates={rates} go={navigate} api={api} />,
         people: <People readOnly={readOnly} people={people} onAdd={addPerson} onUpdate={updatePerson} submitting={submitting} />,
         subscriptions: (
             <Subscriptions
@@ -89,8 +110,11 @@ function ClubApp({ auth }) {
                 personId={personId}
                 balance={balance}
                 submitting={submitting}
-                selectPerson={selectPerson}
-                showPeople={showPeople}
+                selectPerson={openPerson}
+                showPeople={backToPeople}
+                startPayment={startPayment}
+                onPaymentStarted={() => route.go('ledger', null, { replace: true })}
+                autoAllocate={autoAllocate}
                 addCharge={addCharge}
                 saveCharge={saveCharge}
                 deleteCharge={deleteCharge}
@@ -107,6 +131,8 @@ function ClubApp({ auth }) {
                 financial={{ reportState: financialReport, loading: reportLoading, loadReport: loadFinancialReport }}
                 attendance={{ reportState: attendanceReport, loading: attendanceLoading, error: attendanceError, loadReport: loadAttendanceReport }}
                 subscriptions={subscriptions}
+                api={api}
+                openPerson={openPerson}
             />
         ),
         password: !readOnly && <PasswordSettings onSubmit={changePassword} submitting={submitting} />,

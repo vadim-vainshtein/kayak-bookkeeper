@@ -7,7 +7,10 @@ import kz.kayak.bookkeeper.api.dto.PasswordChangeRequest;
 import kz.kayak.bookkeeper.api.dto.CreateUserRequest;
 import kz.kayak.bookkeeper.api.dto.UserAccountView;
 import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
 import kz.kayak.bookkeeper.security.AccountService;
+import kz.kayak.bookkeeper.security.BearerTokenAuthenticationFilter;
+import kz.kayak.bookkeeper.security.SessionTokenService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -23,9 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Учёт тренировок", description = "Абонементы, тарифы и оплаты каяк-клуба")
 public class AccountController {
     private final AccountService accountService;
+    private final SessionTokenService tokens;
 
-    public AccountController(AccountService accountService) {
+    public AccountController(AccountService accountService, SessionTokenService tokens) {
         this.accountService = accountService;
+        this.tokens = tokens;
     }
 
     @Operation(summary = "Получить текущую учётную запись и роль")
@@ -50,7 +55,9 @@ public class AccountController {
     @Operation(summary = "Сменить пароль текущего пользователя")
     @PutMapping("/account/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePassword(Authentication authentication, @Valid @RequestBody PasswordChangeRequest body) {
+    public void changePassword(Authentication authentication, HttpServletRequest request, @Valid @RequestBody PasswordChangeRequest body) {
         accountService.changePassword(authentication.getName(), body.currentPassword(), body.newPassword());
+        // Other devices must sign in again with the new password; this session stays open.
+        tokens.revokeAllFor(authentication.getName(), BearerTokenAuthenticationFilter.bearerToken(request));
     }
 }

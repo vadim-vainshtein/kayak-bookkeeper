@@ -1,5 +1,6 @@
 import Modal from '../../components/Modal.jsx';
 import { today } from '../../shared/format.js';
+import MoneyInput from '../../components/MoneyInput.jsx';
 
 export default function AddChargeDialog({ open, subscriptions, personId, addCharge, submitting, onClose }) {
     async function chargeSubmit(event) {
@@ -10,7 +11,7 @@ export default function AddChargeDialog({ open, subscriptions, personId, addChar
             <form onSubmit={chargeSubmit}>
                 <label>
                     Сумма, ₸ <span className="required">*</span>
-                    <input name="amount" type="number" min="1" required />
+                    <MoneyInput name="amount" min="1" required />
                 </label>
                 <label>
                     Дата <span className="required">*</span>

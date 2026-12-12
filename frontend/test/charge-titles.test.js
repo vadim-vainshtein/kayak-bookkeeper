@@ -58,7 +58,7 @@ test('both payment allocation selectors receive subscription titles through Ledg
     }));
     const assertOptions = (component) => {
         const options = component.findByProps({ name: 'chargeId' }).findAllByType('option')
-            .filter((option) => option.props.value !== '');
+            .filter((option) => option.props.value !== '' && option.props.value !== 'auto');
         assert.equal(options.length, expected.length);
         options.forEach((option, index) => {
             assert.ok(option.children.join('').startsWith(`${expected[index]} · осталось `));

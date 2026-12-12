@@ -232,11 +232,11 @@ test('existing payment allocation rejects overflow and closes only after success
             close: () => closed++,
         }),
     );
-    await act(async () => renderer.root.findByType('input').props.onChange({ target: { value: '61' } }));
+    await act(async () => renderer.root.find((node) => node.type === 'input' && node.props.type !== 'hidden').props.onChange({ target: { value: '61' } }));
     await act(async () => renderer.root.findByType('form').props.onSubmit(event()));
     assert.equal(saved.length, 0);
-    assert.equal(renderer.root.findByType('input').props['aria-invalid'], true);
-    await act(async () => renderer.root.findByType('input').props.onChange({ target: { value: '60' } }));
+    assert.equal(renderer.root.find((node) => node.type === 'input' && node.props.type !== 'hidden').props['aria-invalid'], true);
+    await act(async () => renderer.root.find((node) => node.type === 'input' && node.props.type !== 'hidden').props.onChange({ target: { value: '60' } }));
     await act(async () => renderer.root.findByType('form').props.onSubmit(event()));
     assert.deepEqual(saved, [[3, 5, 60]]);
     assert.equal(closed, 1);
