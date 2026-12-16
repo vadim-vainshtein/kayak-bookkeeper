@@ -1,4 +1,5 @@
 import { money } from '../../shared/format.js';
+import MoneyInput from '../../components/MoneyInput.jsx';
 
 export default function ChargeEditForm({ charge, draft, setDraft, subscriptions, onConfirm }) {
     const change = (field) => (event) =>
@@ -20,9 +21,8 @@ export default function ChargeEditForm({ charge, draft, setDraft, subscriptions,
         >
             <label>
                 Сумма, ₸
-                <input
+                <MoneyInput
                     name="amount"
-                    type="number"
                     min={Math.max(1, charge.allocated)}
                     value={draft.amount}
                     onChange={change('amount')}

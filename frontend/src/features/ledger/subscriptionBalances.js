@@ -29,3 +29,25 @@ export function filteredPersonBalances(people, selectedKeys) {
         return [{ ...person, charged, paid, balance: charged - paid, subscriptionBalances }];
     });
 }
+
+const compareNames = (a, b) => a.fullName.localeCompare(b.fullName, 'ru');
+
+/** Name search, debtors-only filter and sorting for the balances list. */
+export function searchSortBalances(rows, { query = '', debtorsOnly = false, sort = 'name' } = {}) {
+    const needle = query.trim().toLocaleLowerCase('ru');
+    const visible = rows.filter((row) => (!needle || row.fullName.toLocaleLowerCase('ru').includes(needle))
+        && (!debtorsOnly || row.balance > 0));
+    if (sort === 'debt') return [...visible].sort((a, b) => b.balance - a.balance || compareNames(a, b));
+    if (sort === 'credit') return [...visible].sort((a, b) => a.balance - b.balance || compareNames(a, b));
+    return visible;
+}
+
+export function balanceTotals(rows) {
+    return rows.reduce((totals, row) => ({
+        charged: totals.charged + row.charged,
+        paid: totals.paid + row.paid,
+        unallocated: totals.unallocated + (row.unallocated || 0),
+        debt: totals.debt + Math.max(0, row.balance),
+        credit: totals.credit + Math.max(0, -row.balance),
+    }), { charged: 0, paid: 0, unallocated: 0, debt: 0, credit: 0 });
+}

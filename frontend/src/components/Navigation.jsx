@@ -11,7 +11,7 @@ export const sections = [
 
 export function MoreMenu({ go, readOnly, logout }) {
     return <section className="more-menu" aria-label="Другие разделы">
-        {sections.filter(([id]) => ['overview', 'reports', 'rates'].includes(id)).map(([id, title]) =>
+        {sections.filter(([id]) => ['overview', 'people', 'rates'].includes(id)).map(([id, title]) =>
             <button type="button" key={id} onClick={() => go(id)}><Icon name={id} />{title}<Icon name="arrow" /></button>)}
         {!readOnly && <>
             <button type="button" onClick={() => go('users')}><Icon name="people" />Пользователи<Icon name="arrow" /></button>
@@ -22,7 +22,7 @@ export function MoreMenu({ go, readOnly, logout }) {
 }
 
 export default function Navigation({ tab, go, readOnly, user, logout, busy = false }) {
-    const moreActive = !['subscriptions', 'people', 'ledger'].includes(tab);
+    const moreActive = !['subscriptions', 'ledger', 'reports'].includes(tab);
     return <>
         <aside className="sidebar">
             <div className="brand"><Icon name="waves" /><div>Kayak<span>BOOKKEEPER</span></div></div>
@@ -41,7 +41,7 @@ export default function Navigation({ tab, go, readOnly, user, logout, busy = fal
             </div>
         </aside>
         <nav className="bottom-navigation" aria-label="Основные разделы">
-            {[['subscriptions', 'Абонементы'], ['people', 'Каякеры'], ['ledger', 'Финансы'], ['more', 'Ещё']].map(([id, title]) => {
+            {[['subscriptions', 'Абонементы'], ['ledger', 'Финансы'], ['reports', 'Отчёты'], ['more', 'Ещё']].map(([id, title]) => {
                 const active = id === 'more' ? moreActive : tab === id;
                 return <button type="button" key={id} disabled={busy} className={active ? 'active' : ''}
                     aria-current={active ? 'page' : undefined} onClick={() => go(id)}><Icon name={id} />{title}</button>;

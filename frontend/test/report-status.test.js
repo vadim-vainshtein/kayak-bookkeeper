@@ -74,8 +74,8 @@ test('draft filters do not alter shown report or CSV until apply; export uses ap
     assert.equal(current().financialReport.data.summary.charged, 100);
     await act(async () => button(renderer, 'Скачать CSV').props.onClick());
     let csv = await downloaded.text();
-    assert.ok(csv.includes('"Абонементы","Все абонементы"'));
-    assert.ok(csv.includes('"Статус абонементов","Все"'));
+    assert.ok(csv.includes('"Абонементы";"Все абонементы"'));
+    assert.ok(csv.includes('"Статус абонементов";"Все"'));
     await act(async () => apply(renderer));
     assert.equal(urls.at(-1), '/api/reports/financial?subscriptionId=8&status=FINALIZED');
     assert.equal(current().financialReport.data.summary.charged, 200);
@@ -84,9 +84,9 @@ test('draft filters do not alter shown report or CSV until apply; export uses ap
     await act(async () => button(renderer, 'Все абонементы').props.onClick());
     await act(async () => button(renderer, 'Скачать CSV').props.onClick());
     csv = await downloaded.text();
-    assert.ok(csv.includes('"Абонементы","Без названия"'));
-    assert.ok(csv.includes('"Статус абонементов","Рассчитанные"'));
-    assert.ok(csv.includes('"Начислено","200"'));
+    assert.ok(csv.includes('"Абонементы";"Без названия"'));
+    assert.ok(csv.includes('"Статус абонементов";"Рассчитанные"'));
+    assert.ok(csv.includes('"Начислено";"200"'));
     assert.doesNotMatch(csv, /Абонемент #8|Завершённые/);
 });
 

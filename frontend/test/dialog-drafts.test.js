@@ -164,8 +164,14 @@ test('payment close/reopen retains date, method and note host fields but resets 
     await clickButton(renderer.root, 'Зарегистрировать оплату');
     assert.equal(dialog().findByType('form'), form);
     assert.deepEqual(uncontrolledFields(dialog(), names), retainedFields);
-    for (const name of ['amount', 'chargeId', 'allocationAmount']) {
-        assert.equal(dialog().findByProps({ name }).props.value, '');
+    assert.equal(dialog().findByProps({ name: 'amount' }).props.value, '');
+    const expectedCharge = ledgerProps.balance?.charges?.some((charge) => charge.amount > charge.allocated) ? 'auto' : '';
+    assert.equal(dialog().findByProps({ name: 'chargeId' }).props.value, expectedCharge);
+    if (expectedCharge === 'auto') {
+        assert.equal(dialog().findAllByProps({ name: 'allocationAmount' }).length, 0, 'automatic allocation needs no amount');
+        assert.equal(dialog().findAllByProps({ className: 'validation-message' }).length, 0);
+    } else {
+        assert.equal(dialog().findByProps({ name: 'allocationAmount' }).props.value, '');
+        assert.equal(dialog().findByProps({ name: 'allocationAmount' }).props['aria-invalid'], false);
     }
-    assert.equal(dialog().findByProps({ name: 'allocationAmount' }).props['aria-invalid'], false);
 });

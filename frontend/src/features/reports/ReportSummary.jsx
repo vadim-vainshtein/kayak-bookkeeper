@@ -8,11 +8,11 @@ export default function ReportSummary({ report }) {
                 <strong>{money(report.summary.charged)}</strong>
             </article>
             <article>
-                <span>Оплачено</span>
+                <span>Распределено оплат</span>
                 <strong>{money(report.summary.allocatedPayments)}</strong>
             </article>
             <article>
-                <span>Недостача</span>
+                <span>Долг каякеров</span>
                 <strong
                     className={
                         report.summary.outstanding > 0

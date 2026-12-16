@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import Modal from '../../components/Modal.jsx';
 import { activeRate, formatDate, money, today } from '../../shared/format.js';
 import { rateLabels } from '../../shared/labels.js';
+import MoneyInput from '../../components/MoneyInput.jsx';
 
 export default function Rates({ rates, create, end, submitting, readOnly = false }) {
     const [showInactive, setShowInactive] = useState(false);
@@ -117,7 +118,7 @@ export default function Rates({ rates, create, end, submitting, readOnly = false
                     </label>
                     <label>
                         Сумма, ₸ <span className="required">*</span>
-                        <input name="amount" type="number" min="0" required />
+                        <MoneyInput name="amount" min="0" required />
                     </label>
                     <div className="form-columns">
                         <label>

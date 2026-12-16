@@ -64,6 +64,35 @@ class PaymentAllocationConcurrencyTest {
         assertThat(stored.amount()).isGreaterThanOrEqualTo(stored.allocated());
     }
 
+    @Test
+    void autoAllocationRacingAChargeReductionNeverOverallocates() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            PersonView person = personService.createPerson(new PersonRequest("Auto race " + round, null, null));
+            ChargeView charge = chargeService.createManualCharge(new ManualChargeRequest(person.id(), 100, LocalDate.of(2026, 11, 1), "Charge", null));
+            PaymentView payment = paymentService.createPayment(new PaymentRequest(person.id(), 100, LocalDate.of(2026, 11, 1), PaymentMethod.CASH, null));
+            CountDownLatch start = new CountDownLatch(1);
+            try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+                List<Future<Boolean>> results = List.of(
+                        executor.submit(() -> autoAllocateAfterStart(start, payment.id())),
+                        executor.submit(() -> editAfterStart(start, charge.id())));
+                start.countDown();
+                results.forEach(this::resultOf);
+            }
+            ChargeView stored = balanceService.balance(person.id()).charges().getFirst();
+            assertThat(stored.allocated()).isLessThanOrEqualTo(stored.amount());
+        }
+    }
+
+    private boolean autoAllocateAfterStart(CountDownLatch start, long paymentId) throws InterruptedException {
+        start.await();
+        try {
+            paymentService.autoAllocate(paymentId);
+            return true;
+        } catch (DomainException expected) {
+            return false;
+        }
+    }
+
     private boolean allocateAfterStart(CountDownLatch start, long paymentId, long chargeId) throws InterruptedException {
         start.await();
         try {

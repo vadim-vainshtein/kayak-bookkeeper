@@ -1,14 +1,8 @@
 import { statusLabels } from '../../shared/labels.js';
+import { datedFileName, downloadCsv, toCsv } from '../../shared/csv.js';
 import { attendanceCellLabel, attendanceSessionLabel } from './attendanceReportModel.js';
 
 const timestamp = (value) => value?.replace('T', ' ') || '';
-const csvCell = (value) => {
-    let text = String(value ?? '');
-    // Quoting alone does not stop spreadsheet formula evaluation of user text.
-    if (typeof value === 'string' && (/^[\s\uFEFF]*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text))) text = "'" + text;
-    return '"' + text.replaceAll('"', '""') + '"';
-};
-
 export function attendanceReportCsv(report, subscriptionLabel, statusLabel) {
     const summary = report.summary;
     const rows = [
@@ -46,15 +40,9 @@ export function attendanceReportCsv(report, subscriptionLabel, statusLabel) {
         rows.push(['Всего пришли', '', ...subscription.sessions.map((session) => session.started ? session.totalVisits : 'Ещё не началась'),
             subscription.summary.memberVisits, subscription.summary.guestVisits, subscription.summary.totalVisits]);
     }
-    return '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\n');
+    return toCsv(rows);
 }
 
 export function downloadAttendanceReport(report, subscriptionLabel, statusLabel) {
-    const blob = new Blob([attendanceReportCsv(report, subscriptionLabel, statusLabel)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'subscription-attendance-report.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(attendanceReportCsv(report, subscriptionLabel, statusLabel), datedFileName('attendance-report'));
 }

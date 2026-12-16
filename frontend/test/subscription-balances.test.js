@@ -55,11 +55,11 @@ test('independent disclosure buttons keep name navigation and reconcile child pa
     assert.equal(rows(renderer, 'balance-breakdown')[0].props.id, arrows()[0].props['aria-controls']);
     const details = rows(renderer, 'balance-breakdown')[0];
     assert.deepEqual(details.findAllByProps({ className: 'balance-subscription-row' }).map(cells), [
-        ['Ноябрь', money(20000), money(15000), '—', money(-5000)],
-        ['Декабрь', money(8000), money(6000), '—', money(-2000)],
-        ['Без абонемента', money(2000), money(1000), '—', money(-1000)],
+        ['Ноябрь', money(20000), money(15000), '—', `Долг ${money(5000)}`],
+        ['Декабрь', money(8000), money(6000), '—', `Долг ${money(2000)}`],
+        ['Без абонемента', money(2000), money(1000), '—', `Долг ${money(1000)}`],
     ]);
-    assert.deepEqual(cells(details.findByProps({ className: 'balance-unallocated-row' })), ['Нераспределённые оплаты', '—', money(3000), money(3000), `+${money(3000)}`]);
+    assert.deepEqual(cells(details.findByProps({ className: 'balance-unallocated-row' })), ['Нераспределённые оплаты', '—', money(3000), money(3000), `Переплата ${money(3000)}`]);
     await act(async () => rows(renderer, 'person-balance-button')[0].props.onClick());
     assert.deepEqual(selected, [1]);
     assert.equal(arrows()[0].props['aria-expanded'], true);
@@ -75,28 +75,29 @@ test('multi-selection recomputes parent rows, hides free-payment rows, and reset
     await toggle(renderer, 'Ноябрь');
     let summaries = rows(renderer, 'balance-person-row');
     assert.equal(summaries.length, 1);
-    assert.deepEqual(cells(summaries[0]).slice(1), [money(20000), money(15000), '—', money(-5000)]);
+    assert.deepEqual(cells(summaries[0]).slice(1), [money(20000), money(15000), '—', `Долг ${money(5000)}`]);
     assert.ok(text(summaries[0]).includes('По выбранным абонементам'));
     assert.ok(text(summaries[0]).includes(`На счёте не распределено: ${money(3000)}`));
     assert.equal(rows(renderer, 'balance-unallocated-row').length, 0);
     await toggle(renderer, 'Декабрь');
     summaries = rows(renderer, 'balance-person-row');
     assert.equal(summaries.length, 2, 'people sharing a name remain separate');
-    assert.deepEqual(cells(summaries[0]).slice(1), [money(28000), money(21000), '—', money(-7000)]);
+    assert.deepEqual(cells(summaries[0]).slice(1), [money(28000), money(21000), '—', `Долг ${money(7000)}`]);
     await toggle(renderer, 'Без абонемента');
-    assert.deepEqual(cells(rows(renderer, 'balance-person-row')[0]).slice(1), [money(30000), money(22000), '—', money(-8000)]);
+    assert.deepEqual(cells(rows(renderer, 'balance-person-row')[0]).slice(1), [money(30000), money(22000), '—', `Долг ${money(8000)}`]);
     const reset = renderer.root.findAllByType('button').find((button) => text(button) === 'Все абонементы');
     await act(async () => reset.props.onClick());
     assert.equal(rows(renderer, 'balance-person-row').length, 4);
-    assert.deepEqual(cells(rows(renderer, 'balance-person-row')[0]).slice(1), [money(30000), money(25000), money(3000), money(-5000)]);
+    assert.deepEqual(cells(rows(renderer, 'balance-person-row')[0]).slice(1), [money(30000), money(25000), money(3000), `Долг ${money(5000)}`]);
 });
 
 test('search narrows choices without changing current selection or totals, including unnamed options', async () => {
     const renderer = await render({ subscriptions: [{ id: 30, title: null }] });
     await toggle(renderer, 'Ноябрь');
-    const search = renderer.root.findByProps({ type: 'search' });
+    const picker = renderer.root.findByProps({ className: 'balance-filter-content' });
+    const search = picker.findByProps({ type: 'search' });
     await act(async () => search.props.onChange({ target: { value: '  ДЕКАБРЬ  ' } }));
-    assert.deepEqual(renderer.root.findAllByProps({ type: 'checkbox' }).map((input) => input.props.checked), [false]);
+    assert.deepEqual(picker.findAllByProps({ type: 'checkbox' }).map((input) => input.props.checked), [false]);
     assert.equal(rows(renderer, 'balance-person-row').length, 1);
     await toggle(renderer, 'Декабрь');
     assert.equal(rows(renderer, 'balance-person-row').length, 2);
@@ -116,7 +117,32 @@ test('balance refresh updates selected totals and free-credit context without lo
     await act(async () => rows(renderer, 'balance-expand')[0].props.onClick());
     const updated = [{ ...people[0], unallocated: 1000, subscriptionBalances: [{ ...groups[0], allocated: 17000, balance: 3000 }] }];
     await act(async () => renderer.update(h(PersonBalanceTable, { personBalances: updated, selectPerson() {} })));
-    assert.deepEqual(cells(rows(renderer, 'balance-person-row')[0]).slice(1), [money(20000), money(17000), '—', money(-3000)]);
+    assert.deepEqual(cells(rows(renderer, 'balance-person-row')[0]).slice(1), [money(20000), money(17000), '—', `Долг ${money(3000)}`]);
     assert.equal(rows(renderer, 'balance-breakdown')[0].props.hidden, false);
     assert.ok(text(rows(renderer, 'balance-person-row')[0]).includes(`На счёте не распределено: ${money(1000)}`));
+});
+
+test('balances can be searched by name, limited to debtors, sorted by debt and totalled', async () => {
+    const list = [
+        { personId: 1, fullName: 'Борис', active: true, charged: 100, paid: 100, unallocated: 0, balance: 0, subscriptionBalances: [] },
+        { personId: 2, fullName: 'Алия', active: true, charged: 500, paid: 200, unallocated: 0, balance: 300, subscriptionBalances: [] },
+        { personId: 3, fullName: 'Вера', active: true, charged: 100, paid: 900, unallocated: 800, balance: -800, subscriptionBalances: [] },
+        { personId: 4, fullName: 'Глеб', active: true, charged: 1000, paid: 0, unallocated: 0, balance: 1000, subscriptionBalances: [] },
+    ];
+    const paid = [];
+    let renderer;
+    await act(async () => { renderer = create(h(PersonBalanceTable, { personBalances: list, selectPerson() {}, onPay: (id) => paid.push(id) })); });
+    const names = () => rows(renderer, 'balance-person-row').map((row) => row.findByProps({ className: 'person-balance-button' }).children[0]);
+    const toolbar = renderer.root.findByProps({ className: 'balance-toolbar' });
+    await act(async () => toolbar.findByType('select').props.onChange({ target: { value: 'debt' } }));
+    assert.deepEqual(names(), ['Глеб', 'Алия', 'Борис', 'Вера']);
+    const total = renderer.root.findByProps({ className: 'balance-total-row' });
+    assert.ok(text(total).includes(`Долг ${money(1300)}`));
+    assert.ok(text(total).includes(`Переплата ${money(800)}`));
+    await act(async () => toolbar.findByProps({ type: 'checkbox' }).props.onChange({ target: { checked: true } }));
+    assert.deepEqual(names(), ['Глеб', 'Алия']);
+    await act(async () => toolbar.findByProps({ type: 'search' }).props.onChange({ target: { value: 'али' } }));
+    assert.deepEqual(names(), ['Алия']);
+    await act(async () => renderer.root.findByProps({ 'aria-label': 'Принять оплату: Алия', className: 'balance-pay' }).props.onClick());
+    assert.deepEqual(paid, [2]);
 });

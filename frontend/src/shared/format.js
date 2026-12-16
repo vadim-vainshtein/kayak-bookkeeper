@@ -16,6 +16,8 @@ export const signedBalance = (value) => {
     const display = -value;
     return display > 0 ? `+${money(display)}` : money(display);
 };
+export const balanceShort = (value) =>
+    value > 0 ? `Долг ${money(value)}` : value < 0 ? `Переплата ${money(-value)}` : money(0);
 export const balanceClass = (value) => (value > 0 ? 'debt' : value < 0 ? 'credit' : '');
 export const balanceLabel = (value) =>
     value > 0 ? `Долг: ${money(value)}` : value < 0 ? `Переплата: ${money(-value)}` : 'Баланс нулевой';

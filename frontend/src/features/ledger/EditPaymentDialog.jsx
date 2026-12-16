@@ -3,6 +3,7 @@ import Modal from '../../components/Modal.jsx';
 import { money } from '../../shared/format.js';
 import { methodLabels } from '../../shared/labels.js';
 import { chargeTitle } from './chargeTitle.js';
+import MoneyInput from '../../components/MoneyInput.jsx';
 
 export default function EditPaymentDialog({
     payment, charges, subscriptions, savePayment, cancelAllocation, submitting, onClose,
@@ -58,8 +59,8 @@ export default function EditPaymentDialog({
             <form onSubmit={save}>
                 <label>
                     Сумма оплаты, ₸ <span className="required">*</span>
-                    <input
-                        name="amount" type="number" min={minimum} step="1" required
+                    <MoneyInput
+                        name="amount" min={minimum} required
                         value={amount} disabled={submitting}
                         aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
                         onChange={(event) => { setAmount(event.target.value); setError(''); }}

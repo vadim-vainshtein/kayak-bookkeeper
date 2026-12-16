@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { money } from '../../shared/format.js';
+import { formatDate, money } from '../../shared/format.js';
 import { chargeLabels } from '../../shared/labels.js';
 import { downloadFinancialReport } from './reportCsv.js';
 import ReportSummary from './ReportSummary.jsx';
@@ -111,15 +111,16 @@ export default function Reports({ reportState, loading, loadReport, subscription
                                 <span className="muted">{report.unassignedCharges.length}</span>
                             </div>
                             <div className="balance-table-wrap">
-                                <table className="balance-table report-table">
+                                <table className="balance-table report-table stack-table">
                                     <thead>
                                         <tr>
                                             <th>Каякер</th>
+                                            <th>Дата</th>
                                             <th>Тип</th>
                                             <th>Описание</th>
                                             <th>Начислено</th>
-                                            <th>Оплачено</th>
-                                            <th>Недостача</th>
+                                            <th>Распределено</th>
+                                            <th>Долг</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -128,11 +129,12 @@ export default function Reports({ reportState, loading, loadReport, subscription
                                                 <td>
                                                     <strong>{charge.personName}</strong>
                                                 </td>
-                                                <td>{chargeLabels[charge.type]}</td>
-                                                <td>{charge.description || '—'}</td>
-                                                <td>{money(charge.amount)}</td>
-                                                <td>{money(charge.allocated)}</td>
-                                                <td
+                                                <td data-label="Дата">{formatDate(charge.chargedAt)}</td>
+                                                <td data-label="Тип">{chargeLabels[charge.type]}</td>
+                                                <td data-label="Описание">{charge.description || '—'}</td>
+                                                <td data-label="Начислено">{money(charge.amount)}</td>
+                                                <td data-label="Распределено">{money(charge.allocated)}</td>
+                                                <td data-label="Долг"
                                                     className={
                                                         charge.outstanding > 0
                                                             ? 'debt'

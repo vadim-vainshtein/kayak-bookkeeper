@@ -50,12 +50,40 @@ public class PaymentService {
     public PaymentView createPaymentWithAllocation(PaymentWithAllocationRequest r) {
         if ((r.chargeId() == null) != (r.allocationAmount() == null))
             throw new DomainException("Choose both a charge and an allocation amount, or neither");
+        if (r.autoAllocateRequested() && r.chargeId() != null)
+            throw new DomainException("Выберите либо конкретное начисление, либо автоматическое распределение.");
         Person person = get(people, r.personId(), "Person");
         Charge charge = r.chargeId() == null ? null : lockedCharge(r.chargeId());
         if (charge != null) validateAllocation(person, r.amount(), charge, r.allocationAmount());
         Payment payment = payments.save(new Payment(person, r.amount(), r.paidAt(), r.method(), r.note()));
         if (charge != null) allocations.save(new PaymentAllocation(payment, charge, r.allocationAmount()));
+        if (r.autoAllocateRequested()) allocateOldestFirst(payment);
         return views.paymentView(payment);
+    }
+
+    /** Allocates the payment's free amount to the person's unpaid charges, oldest first. */
+    @Transactional
+    public PaymentView autoAllocate(long id) {
+        Payment payment = lockedPayment(id);
+        if (allocateOldestFirst(payment) == 0)
+            throw new DomainException("Нечего распределять: нет свободной суммы оплаты или неоплаченных начислений.");
+        return views.paymentView(payment);
+    }
+
+    private long allocateOldestFirst(Payment payment) {
+        long free = payment.getAmount() - payments.allocatedFor(payment);
+        long allocatedNow = 0;
+        for (Long chargeId : charges.idsByPersonOldestFirst(payment.getPerson())) {
+            if (free <= 0) break;
+            Charge charge = lockedCharge(chargeId);
+            long open = charge.getAmount() - charges.allocatedFor(charge);
+            if (open <= 0) continue;
+            long amount = Math.min(open, free);
+            allocations.save(new PaymentAllocation(payment, charge, amount));
+            free -= amount;
+            allocatedNow += amount;
+        }
+        return allocatedNow;
     }
 
     @Transactional

@@ -75,7 +75,7 @@ test('report filters apply explicitly and CSV uses the last successful snapshot 
     await act(async () => renderer.root.findAllByProps({ type: 'checkbox' })[0].props.onChange());
     assert.equal(urls.length, 1);
     await act(async () => button(renderer, 'Скачать CSV').props.onClick());
-    assert.match(await downloaded.text(), /"Абонементы","Все абонементы"/);
+    assert.match(await downloaded.text(), /"Абонементы";"Все абонементы"/);
     await act(async () => apply(renderer));
     assert.equal(urls.at(-1), '/api/reports/attendance?subscriptionId=7&status=FINALIZED');
     assert.equal(state().attendanceReport.data.summary.totalVisits, 20);
@@ -83,9 +83,9 @@ test('report filters apply explicitly and CSV uses the last successful snapshot 
     await act(async () => button(renderer, 'Все абонементы').props.onClick());
     await act(async () => button(renderer, 'Скачать CSV').props.onClick());
     const csv = await downloaded.text();
-    assert.match(csv, /"Абонементы","Ноябрь"/);
-    assert.match(csv, /"Статус абонементов","Рассчитанные"/);
-    assert.match(csv, /"Всего посещений","20"/);
+    assert.match(csv, /"Абонементы";"Ноябрь"/);
+    assert.match(csv, /"Статус абонементов";"Рассчитанные"/);
+    assert.match(csv, /"Всего посещений";"20"/);
     assert.doesNotMatch(csv, /Абонемент #7|Завершённые/);
     await act(async () => renderer.unmount());
 });

@@ -146,16 +146,19 @@ test('login obtains role from server and logout resets admin navigation before m
     globalThis.document = { addEventListener() {}, removeEventListener() {} };
     let role = 'ADMIN';
     const requests = [];
-    globalThis.fetch = async (path) => {
+    globalThis.fetch = async (path, options = {}) => {
         requests.push(path);
-        const payload = path === '/api/account' ? { id: role === 'ADMIN' ? 1 : 2, login: role === 'ADMIN' ? 'admin' : 'member', role }
+        if (path !== '/api/auth/token' && path !== '/api/auth/token#delete') assert.ok(!options.headers?.Authorization?.startsWith('Basic') || path === '/api/auth/token');
+        const account = { id: role === 'ADMIN' ? 1 : 2, login: role === 'ADMIN' ? 'admin' : 'member', role };
+        const payload = path === '/api/auth/token' ? { token: `token-${role}`, expiresAt: '2099-01-01T00:00:00Z', account }
+            : path === '/api/account' ? account
             : path === '/api/reports/financial' ? { summary: {}, subscriptions: [], unassignedCharges: [] } : [];
         return { ok: true, status: 200, json: async () => payload };
     };
     t.after(() => { globalThis.fetch = previousFetch; globalThis.document = previousDocument; });
     const renderer = await render(h(App));
     await act(async () => renderer.root.findByType('form').props.onSubmit(event()));
-    assert.equal(requests[0], '/api/account');
+    assert.equal(requests[0], '/api/auth/token');
     assert.ok(button(renderer, 'Пользователи'));
     assert.ok(button(renderer, 'Пароль'));
     await act(async () => button(renderer, 'Пользователи').props.onClick());

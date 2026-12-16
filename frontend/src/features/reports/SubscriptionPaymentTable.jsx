@@ -50,7 +50,7 @@ export default function SubscriptionPaymentTable({ subscriptionId, payments }) {
                 </button>
             </div>
             <div className="balance-table-wrap">
-                <table className="balance-table report-table report-payment-table">
+                <table className="balance-table report-table report-payment-table stack-table">
                     <thead>
                         <tr>
                             <th scope="col">Каякер</th>
@@ -75,12 +75,12 @@ export default function SubscriptionPaymentTable({ subscriptionId, payments }) {
                                                 <strong>{person.personName}</strong>
                                             </div>
                                         </td>
-                                        <td>{money(person.allocated)}</td>
+                                        <td data-label="Сумма">{money(person.allocated)}</td>
                                     </tr>
                                     <tr id={detailsId} hidden={!expanded} className="report-person-details">
                                         <td colSpan="2">
                                             {expanded && (
-                                                <table className="balance-table report-table report-payment-table">
+                                                <table className="balance-table report-table report-payment-table stack-table">
                                                     <thead>
                                                         <tr>
                                                             <th scope="col">Дата оплаты</th>
@@ -100,12 +100,12 @@ export default function SubscriptionPaymentTable({ subscriptionId, payments }) {
                                                                         <small>{payment.paymentNote}</small>
                                                                     )}
                                                                 </td>
-                                                                <td>{methodLabels[payment.method]}</td>
-                                                                <td>
+                                                                <td data-label="Способ">{methodLabels[payment.method]}</td>
+                                                                <td data-label="Начисление">
                                                                     {payment.chargeDescription ||
                                                                         `Начисление #${payment.chargeId}`}
                                                                 </td>
-                                                                <td>{money(payment.allocated)}</td>
+                                                                <td data-label="Сумма">{money(payment.allocated)}</td>
                                                             </tr>
                                                         ))}
                                                     </tbody>

@@ -154,6 +154,6 @@ public class FinancialReportService {
     private UnassignedChargeFinancialReportView unassignedChargeReport(Charge charge, long allocated) {
         return new UnassignedChargeFinancialReportView(charge.getId(), charge.getPerson().getId(),
                 charge.getPerson().getFullName(), charge.getType(), charge.getDescription(), charge.getAmount(),
-                allocated, charge.getAmount() - allocated);
+                allocated, charge.getAmount() - allocated, charge.getChargedAt());
     }
 }
