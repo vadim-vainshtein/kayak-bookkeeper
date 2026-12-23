@@ -7,7 +7,14 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+    properties:
+      hibrnate:
+        format_sql: true
   flyway:
     enabled: true
 app:
   initial-admin-password: test-admin-password
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+#    org.hibernate.orm.jdbc.bind: TRACE

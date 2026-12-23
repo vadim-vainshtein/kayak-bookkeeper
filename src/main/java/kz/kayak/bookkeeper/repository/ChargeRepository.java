@@ -3,6 +3,8 @@ import jakarta.persistence.LockModeType;
 import kz.kayak.bookkeeper.domain.*;
 import org.springframework.data.jpa.repository.*;
 import java.util.*;
+import java.util.stream.Stream;
+
 public interface ChargeRepository extends JpaRepository<Charge, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select charge from Charge charge where charge.id=:id")
@@ -15,4 +17,7 @@ public interface ChargeRepository extends JpaRepository<Charge, Long> {
     List<Charge> findBySubscription(Subscription subscription);
     @Query("select coalesce(sum(a.amount), 0) from PaymentAllocation a where a.charge=:charge")
     long allocatedFor(Charge charge);
+
+    @Query("select c from Charge c join fetch c.person")
+    Stream<Charge> findAllEager();
 }
